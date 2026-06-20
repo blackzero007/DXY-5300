@@ -1,0 +1,131 @@
+import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS } from '@/types';
+import { getTodayString, isSameDay, isSameWeek } from './dateUtils';
+
+function safeParse<T>(json: string | null, defaultValue: T): T {
+  if (!json) return defaultValue;
+  try {
+    return JSON.parse(json) as T;
+  } catch {
+    return defaultValue;
+  }
+}
+
+export function saveGameRecord(record: GameRecord): void {
+  const records = getGameRecords();
+  records.push(record);
+  localStorage.setItem(STORAGE_KEYS.GAME_RECORDS, JSON.stringify(records));
+  updateLeaderboard(record);
+}
+
+export function getGameRecords(): GameRecord[] {
+  return safeParse<GameRecord[]>(localStorage.getItem(STORAGE_KEYS.GAME_RECORDS), []);
+}
+
+export function getRecordsByDate(date: string, difficulty?: Difficulty): GameRecord[] {
+  const records = getGameRecords();
+  return records.filter(r => {
+    const dateMatch = isSameDay(r.date, date);
+    const difficultyMatch = !difficulty || r.difficulty === difficulty;
+    return dateMatch && difficultyMatch;
+  });
+}
+
+export function getRecordsByWeek(date: string, difficulty?: Difficulty): GameRecord[] {
+  const records = getGameRecords();
+  return records.filter(r => {
+    const weekMatch = isSameWeek(r.date, date);
+    const difficultyMatch = !difficulty || r.difficulty === difficulty;
+    return weekMatch && difficultyMatch;
+  });
+}
+
+export function getBestRecord(mazeId: string): GameRecord | null {
+  const records = getGameRecords().filter(r => r.mazeId === mazeId);
+  if (records.length === 0) return null;
+  return records.reduce((best, current) => current.time < best.time ? current : best);
+}
+
+export function getPersonalBest(difficulty: Difficulty): GameRecord | null {
+  const records = getGameRecords().filter(r => r.difficulty === difficulty);
+  if (records.length === 0) return null;
+  return records.reduce((best, current) => current.time < best.time ? current : best);
+}
+
+function updateLeaderboard(record: GameRecord): void {
+  const leaderboard = getLeaderboardData();
+  const dateKey = record.date;
+  const weekKey = record.date.substring(0, 7);
+
+  if (!leaderboard.daily[dateKey]) {
+    leaderboard.daily[dateKey] = { easy: [], medium: [], hard: [] };
+  }
+  if (!leaderboard.weekly[weekKey]) {
+    leaderboard.weekly[weekKey] = { easy: [], medium: [], hard: [] };
+  }
+
+  addToLeaderboardList(leaderboard.daily[dateKey][record.difficulty], record);
+  addToLeaderboardList(leaderboard.weekly[weekKey][record.difficulty], record);
+
+  localStorage.setItem(STORAGE_KEYS.LEADERBOARD, JSON.stringify(leaderboard));
+}
+
+function addToLeaderboardList(list: LeaderboardEntry[], record: GameRecord): void {
+  const entry: LeaderboardEntry = {
+    rank: 0,
+    playerName: record.playerName,
+    time: record.time,
+    date: record.date,
+    difficulty: record.difficulty,
+  };
+
+  list.push(entry);
+  list.sort((a, b) => a.time - b.time);
+  list.splice(10);
+  list.forEach((e, i) => e.rank = i + 1);
+}
+
+interface LeaderboardData {
+  daily: Record<string, Record<Difficulty, LeaderboardEntry[]>>;
+  weekly: Record<string, Record<Difficulty, LeaderboardEntry[]>>;
+}
+
+function getLeaderboardData(): LeaderboardData {
+  return safeParse<LeaderboardData>(
+    localStorage.getItem(STORAGE_KEYS.LEADERBOARD),
+    { daily: {}, weekly: {} }
+  );
+}
+
+export function getLeaderboard(
+  type: LeaderboardType,
+  difficulty: Difficulty,
+  date?: string
+): LeaderboardEntry[] {
+  const leaderboard = getLeaderboardData();
+  const targetDate = date || getTodayString();
+  const key = type === 'daily' ? targetDate : targetDate.substring(0, 7);
+  const data = type === 'daily' ? leaderboard.daily : leaderboard.weekly;
+
+  if (!data[key] || !data[key][difficulty]) {
+    return [];
+  }
+  return data[key][difficulty];
+}
+
+export function getPlayerName(): string {
+  const name = localStorage.getItem(STORAGE_KEYS.PLAYER_NAME);
+  if (!name) {
+    const defaultName = `玩家${Math.floor(Math.random() * 10000)}`;
+    savePlayerName(defaultName);
+    return defaultName;
+  }
+  return name;
+}
+
+export function savePlayerName(name: string): void {
+  localStorage.setItem(STORAGE_KEYS.PLAYER_NAME, name);
+}
+
+export function clearAllData(): void {
+  Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
+}

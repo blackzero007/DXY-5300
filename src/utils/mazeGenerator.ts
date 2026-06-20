@@ -1,0 +1,190 @@
+import { Cell, Maze, Difficulty, Algorithm } from '@/types';
+import { getTodayString, generateDailySeed } from './dateUtils';
+
+class SeededRandom {
+  private seed: number;
+
+  constructor(seed: number) {
+    this.seed = seed;
+  }
+
+  next(): number {
+    this.seed = (this.seed * 1664525 + 1013904223) % 4294967296;
+    return this.seed / 4294967296;
+  }
+
+  nextInt(min: number, max: number): number {
+    return Math.floor(this.next() * (max - min + 1)) + min;
+  }
+
+  shuffle<T>(array: T[]): T[] {
+    const result = [...array];
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = this.nextInt(0, i);
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+  }
+}
+
+function createGrid(width: number, height: number): Cell[][] {
+  const grid: Cell[][] = [];
+  for (let y = 0; y < height; y++) {
+    const row: Cell[] = [];
+    for (let x = 0; x < width; x++) {
+      row.push({
+        x,
+        y,
+        walls: { top: true, right: true, bottom: true, left: true },
+        visited: false,
+      });
+    }
+    grid.push(row);
+  }
+  return grid;
+}
+
+function getNeighbors(cells: Cell[][], x: number, y: number): { cell: Cell; direction: string }[] {
+  const neighbors: { cell: Cell; direction: string }[] = [];
+  const height = cells.length;
+  const width = cells[0].length;
+
+  if (y > 0) neighbors.push({ cell: cells[y - 1][x], direction: 'top' });
+  if (x < width - 1) neighbors.push({ cell: cells[y][x + 1], direction: 'right' });
+  if (y < height - 1) neighbors.push({ cell: cells[y + 1][x], direction: 'bottom' });
+  if (x > 0) neighbors.push({ cell: cells[y][x - 1], direction: 'left' });
+
+  return neighbors;
+}
+
+function removeWall(current: Cell, next: Cell, direction: string): void {
+  const opposite: Record<string, string> = {
+    top: 'bottom',
+    right: 'left',
+    bottom: 'top',
+    left: 'right',
+  };
+  current.walls[direction as keyof typeof current.walls] = false;
+  next.walls[opposite[direction] as keyof typeof next.walls] = false;
+}
+
+export function generatePrimMaze(width: number, height: number, seed: number): Cell[][] {
+  const random = new SeededRandom(seed);
+  const cells = createGrid(width, height);
+  const walls: { current: Cell; next: Cell; direction: string }[] = [];
+
+  const startX = random.nextInt(0, width - 1);
+  const startY = random.nextInt(0, height - 1);
+  const startCell = cells[startY][startX];
+  startCell.visited = true;
+
+  getNeighbors(cells, startX, startY).forEach(({ cell, direction }) => {
+    walls.push({ current: startCell, next: cell, direction });
+  });
+
+  while (walls.length > 0) {
+    const randomIndex = random.nextInt(0, walls.length - 1);
+    const wall = walls[randomIndex];
+    walls.splice(randomIndex, 1);
+
+    if (!wall.next.visited) {
+      wall.next.visited = true;
+      removeWall(wall.current, wall.next, wall.direction);
+
+      getNeighbors(cells, wall.next.x, wall.next.y).forEach(({ cell, direction }) => {
+        if (!cell.visited) {
+          walls.push({ current: wall.next, next: cell, direction });
+        }
+      });
+    }
+  }
+
+  return cells;
+}
+
+export function generateDFSMaze(width: number, height: number, seed: number): Cell[][] {
+  const random = new SeededRandom(seed);
+  const cells = createGrid(width, height);
+  const stack: Cell[] = [];
+
+  const startX = random.nextInt(0, width - 1);
+  const startY = random.nextInt(0, height - 1);
+  const startCell = cells[startY][startX];
+  startCell.visited = true;
+  stack.push(startCell);
+
+  while (stack.length > 0) {
+    const current = stack[stack.length - 1];
+    const neighbors = getNeighbors(cells, current.x, current.y).filter(({ cell }) => !cell.visited);
+
+    if (neighbors.length === 0) {
+      stack.pop();
+    } else {
+      const shuffled = random.shuffle(neighbors);
+      const { cell: next, direction } = shuffled[0];
+
+      next.visited = true;
+      removeWall(current, next, direction);
+      stack.push(next);
+    }
+  }
+
+  return cells;
+}
+
+export function generateMaze(difficulty: Difficulty, algorithm: Algorithm = 'prim'): Maze {
+  const date = getTodayString();
+  const seed = generateDailySeed(date, difficulty);
+
+  let width: number, height: number;
+  switch (difficulty) {
+    case 'easy':
+      width = 10;
+      height = 10;
+      break;
+    case 'medium':
+      width = 20;
+      height = 20;
+      break;
+    case 'hard':
+      width = 30;
+      height = 30;
+      break;
+  }
+
+  const cells = algorithm === 'prim'
+    ? generatePrimMaze(width, height, seed)
+    : generateDFSMaze(width, height, seed);
+
+  return {
+    id: `${date}-${difficulty}`,
+    date,
+    difficulty,
+    size: { width, height },
+    cells,
+    start: { x: 0, y: 0 },
+    end: { x: width - 1, y: height - 1 },
+    algorithm,
+    seed,
+  };
+}
+
+export function canMoveBetween(cells: Cell[][], fromX: number, fromY: number, toX: number, toY: number): boolean {
+  if (fromX < 0 || fromY < 0 || toX < 0 || toY < 0) return false;
+  if (fromY >= cells.length || toY >= cells.length) return false;
+  if (fromX >= cells[0].length || toX >= cells[0].length) return false;
+
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+
+  if (Math.abs(dx) + Math.abs(dy) !== 1) return false;
+
+  const fromCell = cells[fromY][fromX];
+
+  if (dx === 1) return !fromCell.walls.right;
+  if (dx === -1) return !fromCell.walls.left;
+  if (dy === 1) return !fromCell.walls.bottom;
+  if (dy === -1) return !fromCell.walls.top;
+
+  return false;
+}

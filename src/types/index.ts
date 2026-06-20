@@ -1,0 +1,87 @@
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
+export type Algorithm = 'prim' | 'dfs';
+
+export interface Cell {
+  x: number;
+  y: number;
+  walls: {
+    top: boolean;
+    right: boolean;
+    bottom: boolean;
+    left: boolean;
+  };
+  visited?: boolean;
+}
+
+export interface PathPoint {
+  x: number;
+  y: number;
+  timestamp: number;
+}
+
+export interface Maze {
+  id: string;
+  date: string;
+  difficulty: Difficulty;
+  size: {
+    width: number;
+    height: number;
+  };
+  cells: Cell[][];
+  start: {
+    x: number;
+    y: number;
+  };
+  end: {
+    x: number;
+    y: number;
+  };
+  algorithm: Algorithm;
+  seed: number;
+}
+
+export interface GameRecord {
+  id: string;
+  mazeId: string;
+  date: string;
+  difficulty: Difficulty;
+  playerName: string;
+  time: number;
+  path: PathPoint[];
+  createdAt: number;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  playerName: string;
+  time: number;
+  date: string;
+  difficulty: Difficulty;
+}
+
+export type LeaderboardType = 'daily' | 'weekly';
+
+export interface GameState {
+  maze: Maze | null;
+  currentPath: PathPoint[];
+  isDrawing: boolean;
+  gameStatus: 'idle' | 'playing' | 'completed' | 'replaying';
+  elapsedTime: number;
+  startTime: number | null;
+  difficulty: Difficulty;
+  bestRecord: GameRecord | null;
+}
+
+export const DIFFICULTY_CONFIG: Record<Difficulty, { width: number; height: number; label: string }> = {
+  easy: { width: 10, height: 10, label: '简单' },
+  medium: { width: 20, height: 20, label: '中等' },
+  hard: { width: 30, height: 30, label: '困难' },
+};
+
+export const STORAGE_KEYS = {
+  GAME_RECORDS: 'maze_game_records',
+  LEADERBOARD: 'maze_leaderboard',
+  PLAYER_NAME: 'maze_player_name',
+  TODAY_MAZE: 'maze_today',
+};
