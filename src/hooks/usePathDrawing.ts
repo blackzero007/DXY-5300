@@ -11,6 +11,9 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
     startDrawing,
     stopDrawing,
     addPathPoint,
+    truncatePath,
+    undo,
+    redo,
     gameStatus,
   } = useGameStore();
 
@@ -71,8 +74,7 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
 
     const pathIndex = currentPath.findIndex(p => p.x === cell.x && p.y === cell.y);
     if (pathIndex !== -1 && pathIndex < currentPath.length - 1) {
-      const newPath = currentPath.slice(0, pathIndex + 1);
-      useGameStore.setState({ currentPath: newPath });
+      truncatePath(pathIndex);
       return;
     }
 
@@ -126,15 +128,26 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
   useEffect(() => {
     const handleGlobalMouseUp = () => handleEnd();
     const handleGlobalTouchEnd = () => handleEnd();
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+        e.preventDefault();
+        redo();
+      }
+    };
 
     window.addEventListener('mouseup', handleGlobalMouseUp);
     window.addEventListener('touchend', handleGlobalTouchEnd);
+    window.addEventListener('keydown', handleKeyDown);
 
     return () => {
       window.removeEventListener('mouseup', handleGlobalMouseUp);
       window.removeEventListener('touchend', handleGlobalTouchEnd);
+      window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [handleEnd]);
+  }, [handleEnd, undo, redo]);
 
   return {
     handleMouseDown,

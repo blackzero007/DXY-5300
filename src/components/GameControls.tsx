@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { RotateCcw, Play, Pause, Eye, Edit3, User } from 'lucide-react';
+import { RotateCcw, Play, Pause, Eye, Edit3, User, Undo2, Redo2 } from 'lucide-react';
 import { getPlayerName, savePlayerName } from '@/utils/storage';
 
 export const GameControls: React.FC = () => {
@@ -10,6 +10,10 @@ export const GameControls: React.FC = () => {
     bestRecord,
     maze,
     startReplay,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
   } = useGameStore();
 
   const [playerName, setPlayerName] = useState(getPlayerName());
@@ -80,6 +84,29 @@ export const GameControls: React.FC = () => {
       )}
 
       <div className="flex flex-col gap-2">
+        {gameStatus === 'playing' && (
+          <div className="flex gap-2">
+            <button
+              onClick={undo}
+              disabled={!canUndo()}
+              className="btn-neon-cyan flex items-center justify-center gap-1 flex-1 disabled:opacity-40 disabled:cursor-not-allowed"
+              title="撤销 (Ctrl+Z)"
+            >
+              <Undo2 className="w-4 h-4" />
+              <span className="text-sm">撤销</span>
+            </button>
+            <button
+              onClick={redo}
+              disabled={!canRedo()}
+              className="btn-neon-purple flex items-center justify-center gap-1 flex-1 disabled:opacity-40 disabled:cursor-not-allowed"
+              title="重做 (Ctrl+Y / Ctrl+Shift+Z)"
+            >
+              <Redo2 className="w-4 h-4" />
+              <span className="text-sm">重做</span>
+            </button>
+          </div>
+        )}
+
         <button
           onClick={resetGame}
           className="btn-neon-cyan flex items-center justify-center gap-2 w-full"

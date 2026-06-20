@@ -5,11 +5,14 @@ import { getPlayerName, saveGameRecord, getBestRecord } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
 
 interface GameStore extends GameState {
+  undoStack: PathPoint[][];
+  redoStack: PathPoint[][];
   setDifficulty: (difficulty: Difficulty) => void;
   generateNewMaze: () => void;
   startDrawing: () => void;
   stopDrawing: () => void;
   addPathPoint: (point: PathPoint) => void;
+  truncatePath: (index: number) => void;
   clearPath: () => void;
   startGame: () => void;
   completeGame: () => void;
@@ -17,11 +20,17 @@ interface GameStore extends GameState {
   setElapsedTime: (time: number) => void;
   startReplay: () => void;
   stopReplay: () => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
 }
 
 export const useGameStore = create<GameStore>((set, get) => ({
   maze: null,
   currentPath: [],
+  undoStack: [],
+  redoStack: [],
   isDrawing: false,
   gameStatus: 'idle',
   elapsedTime: 0,
@@ -35,7 +44,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (state.maze) {
       const newMaze = generateMaze(difficulty);
       const best = getBestRecord(newMaze.id);
-      set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0 });
+      set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [] });
     }
   },
 
@@ -43,7 +52,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     const maze = generateMaze(state.difficulty);
     const best = getBestRecord(maze.id);
-    set({ maze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null });
+    set({ maze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [] });
   },
 
   startDrawing: () => {
@@ -69,7 +78,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
       if (!lastPoint || lastPoint.x !== point.x || lastPoint.y !== point.y) {
         const timestamp = Date.now() - (state.startTime || Date.now());
         newPath.push({ ...point, timestamp });
-        set({ currentPath: newPath });
+        set({ 
+          currentPath: newPath, 
+          undoStack: [...state.undoStack, state.currentPath],
+          redoStack: []
+        });
 
         if (state.maze && point.x === state.maze.end.x && point.y === state.maze.end.y) {
           get().completeGame();
@@ -78,12 +91,25 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
   },
 
+  truncatePath: (index) => {
+    const state = get();
+    if (state.gameStatus !== 'playing') return;
+    const newPath = state.currentPath.slice(0, index + 1);
+    if (newPath.length !== state.currentPath.length) {
+      set({
+        currentPath: newPath,
+        undoStack: [...state.undoStack, state.currentPath],
+        redoStack: []
+      });
+    }
+  },
+
   clearPath: () => {
-    set({ currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null });
+    set({ currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [] });
   },
 
   startGame: () => {
-    set({ gameStatus: 'playing', startTime: Date.now(), currentPath: [] });
+    set({ gameStatus: 'playing', startTime: Date.now(), currentPath: [], undoStack: [], redoStack: [] });
   },
 
   completeGame: () => {
@@ -119,6 +145,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
       gameStatus: 'idle',
       elapsedTime: 0,
       startTime: null,
+      undoStack: [],
+      redoStack: [],
     });
   },
 
@@ -127,10 +155,44 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   startReplay: () => {
-    set({ gameStatus: 'replaying', currentPath: [] });
+    set({ gameStatus: 'replaying', currentPath: [], undoStack: [], redoStack: [] });
   },
 
   stopReplay: () => {
-    set({ gameStatus: 'idle', currentPath: [] });
+    set({ gameStatus: 'idle', currentPath: [], undoStack: [], redoStack: [] });
+  },
+
+  undo: () => {
+    const state = get();
+    if (state.undoStack.length === 0 || state.gameStatus !== 'playing') return;
+    const previousPath = state.undoStack[state.undoStack.length - 1];
+    const newUndoStack = state.undoStack.slice(0, -1);
+    set({
+      currentPath: previousPath,
+      undoStack: newUndoStack,
+      redoStack: [...state.redoStack, state.currentPath],
+    });
+  },
+
+  redo: () => {
+    const state = get();
+    if (state.redoStack.length === 0 || state.gameStatus !== 'playing') return;
+    const nextPath = state.redoStack[state.redoStack.length - 1];
+    const newRedoStack = state.redoStack.slice(0, -1);
+    set({
+      currentPath: nextPath,
+      redoStack: newRedoStack,
+      undoStack: [...state.undoStack, state.currentPath],
+    });
+  },
+
+  canUndo: () => {
+    const state = get();
+    return state.undoStack.length > 0 && state.gameStatus === 'playing';
+  },
+
+  canRedo: () => {
+    const state = get();
+    return state.redoStack.length > 0 && state.gameStatus === 'playing';
   },
 }));
