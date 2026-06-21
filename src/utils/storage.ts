@@ -246,6 +246,11 @@ export function clearAllData(): void {
   Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
 }
 
+export function getDifficultyCompletionCount(difficulty: Difficulty): number {
+  const records = getGameRecords();
+  return records.filter(r => r.difficulty === difficulty).length;
+}
+
 export function getHeatmapData(): HeatmapCell[] {
   const records = getGameRecords();
   const frequencyMap = new Map<string, number>();

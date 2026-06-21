@@ -1,7 +1,7 @@
 import React from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Difficulty, DIFFICULTY_CONFIG } from '@/types';
-import { Zap, Target, Flame, Wrench } from 'lucide-react';
+import { Zap, Target, Flame, Wrench, Lock } from 'lucide-react';
 import { audioManager } from '@/utils/audioManager';
 
 interface DifficultySelectorProps {
@@ -58,12 +58,32 @@ const difficultyStyles: Record<Difficulty, {
 };
 
 export const DifficultySelector: React.FC<DifficultySelectorProps> = ({ onSelectCustom }) => {
-  const { difficulty, setDifficulty, gameStatus, soundEnabled, gamePlayMode, customMazeConfig } = useGameStore();
+  const { difficulty, setDifficulty, gameStatus, soundEnabled, gamePlayMode, customMazeConfig, isDifficultyUnlocked, difficultyCompletionCount } = useGameStore();
 
   const difficulties: Difficulty[] = ['easy', 'medium', 'hard'];
 
+  const getUnlockHint = (d: Difficulty): string | null => {
+    if (d === 'easy') return null;
+    if (d === 'medium') {
+      const remaining = 3 - difficultyCompletionCount.easy;
+      if (remaining > 0) {
+        return `完成简单难度 ${Math.min(difficultyCompletionCount.easy, 3)}/3 次迷宫解锁`;
+      }
+      return null;
+    }
+    if (d === 'hard') {
+      const remaining = 3 - difficultyCompletionCount.medium;
+      if (remaining > 0) {
+        return `完成中等难度 ${Math.min(difficultyCompletionCount.medium, 3)}/3 次迷宫解锁`;
+      }
+      return null;
+    }
+    return null;
+  };
+
   const handleDifficultyChange = (newDifficulty: Difficulty) => {
     if (gameStatus === 'playing' || gameStatus === 'paused') return;
+    if (!isDifficultyUnlocked(newDifficulty)) return;
     if (soundEnabled) {
       audioManager.playClick();
     }
@@ -88,31 +108,42 @@ export const DifficultySelector: React.FC<DifficultySelectorProps> = ({ onSelect
           const isActive = difficulty === d && gamePlayMode === 'standard';
           const styles = difficultyStyles[d];
           const config = DIFFICULTY_CONFIG[d];
+          const unlocked = isDifficultyUnlocked(d);
+          const hint = getUnlockHint(d);
+          const isDisabled = gameStatus === 'playing' || gameStatus === 'paused' || !unlocked;
 
           return (
             <button
               key={d}
               onClick={() => handleDifficultyChange(d)}
-              disabled={gameStatus === 'playing' || gameStatus === 'paused'}
+              disabled={isDisabled}
               className={`
                 flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-300
                 ${isActive 
                   ? `${styles.activeBg} border-2 ${styles.activeBorder} ${styles.activeShadow}`
-                  : 'bg-transparent border-2 border-transparent hover:bg-white/5'
+                  : unlocked
+                    ? 'bg-transparent border-2 border-transparent hover:bg-white/5'
+                    : 'bg-gray-800/30 border-2 border-gray-700/50'
                 }
-                ${gameStatus === 'playing' || gameStatus === 'paused' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
+                ${isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'}
+                ${!unlocked ? 'opacity-60' : ''}
               `}
             >
-              <span className={isActive ? styles.iconColor : 'text-gray-400'}>
-                {difficultyIcons[d]}
+              <span className={unlocked ? (isActive ? styles.iconColor : 'text-gray-400') : 'text-gray-500'}>
+                {unlocked ? difficultyIcons[d] : <Lock className="w-5 h-5" />}
               </span>
-              <div className="text-left">
-                <div className={`font-mono font-bold ${isActive ? styles.activeNeonText : 'text-gray-300'}`}>
+              <div className="text-left flex-1">
+                <div className={`font-mono font-bold ${unlocked ? (isActive ? styles.activeNeonText : 'text-gray-300') : 'text-gray-500'}`}>
                   {config.label}
                 </div>
-                <div className="text-xs text-gray-500">
+                <div className={`text-xs ${unlocked ? 'text-gray-500' : 'text-gray-600'}`}>
                   {config.width} × {config.height}
                 </div>
+                {!unlocked && hint && (
+                  <div className="text-xs text-gray-500 mt-1 font-mono">
+                    {hint}
+                  </div>
+                )}
               </div>
             </button>
           );
