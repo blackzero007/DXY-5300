@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronRight, ChevronLeft, X, MapPin, Play, Trophy, Clock, Target } from 'lucide-react';
+import { MazeCanvasRef, MarkerScreenPositions } from '@/components/MazeCanvas';
 
 interface TutorialStep {
   id: number;
@@ -14,6 +15,7 @@ interface TutorialStep {
 }
 
 interface TutorialOverlayProps {
+  canvasRef: React.RefObject<MazeCanvasRef | null>;
   onComplete: () => void;
   onSkip: () => void;
 }
@@ -61,15 +63,42 @@ const tutorialSteps: TutorialStep[] = [
   },
 ];
 
-export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, onSkip }) => {
+export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ canvasRef, onComplete, onSkip }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
+  const [markerPositions, setMarkerPositions] = useState<MarkerScreenPositions | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
 
+  const updateMarkerPositions = useCallback(() => {
+    if (canvasRef.current) {
+      const positions = canvasRef.current.getMarkerScreenPositions();
+      if (positions) {
+        setMarkerPositions(positions);
+      }
+    }
+  }, [canvasRef]);
+
   useEffect(() => {
-    const timer = setTimeout(() => setIsVisible(true), 100);
+    const timer = setTimeout(() => {
+      setIsVisible(true);
+      updateMarkerPositions();
+    }, 600);
     return () => clearTimeout(timer);
-  }, []);
+  }, [updateMarkerPositions]);
+
+  useEffect(() => {
+    window.addEventListener('resize', updateMarkerPositions);
+    return () => window.removeEventListener('resize', updateMarkerPositions);
+  }, [updateMarkerPositions]);
+
+  useEffect(() => {
+    if (currentStep === 0 || currentStep === 1) {
+      const raf = requestAnimationFrame(() => {
+        updateMarkerPositions();
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+  }, [currentStep, updateMarkerPositions]);
 
   const step = tutorialSteps[currentStep];
   const isLastStep = currentStep === tutorialSteps.length - 1;
@@ -130,6 +159,9 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
     }
   };
 
+  const startPos = markerPositions?.start;
+  const endPos = markerPositions?.end;
+
   return (
     <div
       ref={overlayRef}
@@ -139,16 +171,26 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
     >
       <div className="absolute inset-0 bg-dark-900/80 backdrop-blur-sm" />
 
-      {step.spotlight && (
+      {step.spotlight && startPos && endPos && (
         <div className="absolute inset-0 pointer-events-none">
           <svg className="absolute inset-0 w-full h-full">
             <defs>
-              <mask id="spotlight-mask">
+              <mask id="spotlight-mask-start">
                 <rect width="100%" height="100%" fill="white" />
                 <circle
-                  cx="50%"
-                  cy="50%"
-                  r="180"
+                  cx={startPos.x}
+                  cy={startPos.y}
+                  r="100"
+                  fill="black"
+                  className="animate-pulse"
+                />
+              </mask>
+              <mask id="spotlight-mask-end">
+                <rect width="100%" height="100%" fill="white" />
+                <circle
+                  cx={endPos.x}
+                  cy={endPos.y}
+                  r="100"
                   fill="black"
                   className="animate-pulse"
                 />
@@ -158,32 +200,68 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
               width="100%"
               height="100%"
               fill="rgba(15, 23, 42, 0.4)"
-              mask="url(#spotlight-mask)"
+              mask="url(#spotlight-mask-start)"
+            />
+            <rect
+              width="100%"
+              height="100%"
+              fill="rgba(15, 23, 42, 0.4)"
+              mask="url(#spotlight-mask-end)"
             />
           </svg>
 
           <div
-            className="absolute left-1/2 top-1/2 -translate-x-[140px] -translate-y-[80px] w-16 h-16 rounded-full animate-ping opacity-30"
-            style={{ background: 'radial-gradient(circle, #22d3ee 0%, transparent 70%)' }}
+            className="absolute w-16 h-16 rounded-full animate-ping opacity-30"
+            style={{
+              left: startPos.x - 32,
+              top: startPos.y - 32,
+              background: 'radial-gradient(circle, #22d3ee 0%, transparent 70%)',
+            }}
           />
           <div
-            className="absolute left-1/2 top-1/2 translate-x-[60px] translate-y-[40px] w-16 h-16 rounded-full animate-ping opacity-30"
-            style={{ background: 'radial-gradient(circle, #ec4899 0%, transparent 70%)', animationDelay: '0.5s' }}
+            className="absolute w-16 h-16 rounded-full animate-ping opacity-30"
+            style={{
+              left: endPos.x - 32,
+              top: endPos.y - 32,
+              background: 'radial-gradient(circle, #ec4899 0%, transparent 70%)',
+              animationDelay: '0.5s',
+            }}
           />
 
           <div
-            className="absolute left-1/2 top-1/2 -translate-x-[140px] -translate-y-[80px] w-6 h-6 rounded-full border-4 border-neon-cyan animate-bounce"
-            style={{ boxShadow: '0 0 20px #22d3ee, 0 0 40px #22d3ee' }}
+            className="absolute w-6 h-6 rounded-full border-4 border-neon-cyan animate-bounce"
+            style={{
+              left: startPos.x - 12,
+              top: startPos.y - 12,
+              boxShadow: '0 0 20px #22d3ee, 0 0 40px #22d3ee',
+            }}
           />
           <div
-            className="absolute left-1/2 top-1/2 translate-x-[60px] translate-y-[40px] w-6 h-6 rounded-full border-4 border-neon-pink animate-bounce"
-            style={{ boxShadow: '0 0 20px #ec4899, 0 0 40px #ec4899', animationDelay: '0.3s' }}
+            className="absolute w-6 h-6 rounded-full border-4 border-neon-pink animate-bounce"
+            style={{
+              left: endPos.x - 12,
+              top: endPos.y - 12,
+              boxShadow: '0 0 20px #ec4899, 0 0 40px #ec4899',
+              animationDelay: '0.3s',
+            }}
           />
 
-          <div className="absolute left-1/2 top-1/2 -translate-x-[150px] -translate-y-[120px] text-xs font-mono text-neon-cyan neon-text-cyan whitespace-nowrap">
+          <div
+            className="absolute text-xs font-mono text-neon-cyan neon-text-cyan whitespace-nowrap"
+            style={{
+              left: startPos.x - 24,
+              top: startPos.y - 36,
+            }}
+          >
             起点（青色）
           </div>
-          <div className="absolute left-1/2 top-1/2 translate-x-[50px] translate-y-[80px] text-xs font-mono text-neon-pink neon-text-pink whitespace-nowrap">
+          <div
+            className="absolute text-xs font-mono text-neon-pink neon-text-pink whitespace-nowrap"
+            style={{
+              left: endPos.x - 24,
+              top: endPos.y - 36,
+            }}
+          >
             终点（粉色）
           </div>
         </div>

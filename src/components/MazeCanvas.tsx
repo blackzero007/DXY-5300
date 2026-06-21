@@ -7,8 +7,14 @@ import { useTheme } from '@/hooks/useTheme';
 import { PathPoint, HeatmapCell } from '@/types';
 import { Pause, Play } from 'lucide-react';
 
+export interface MarkerScreenPositions {
+  start: { x: number; y: number };
+  end: { x: number; y: number };
+}
+
 export interface MazeCanvasRef {
   getCanvas: () => HTMLCanvasElement | null;
+  getMarkerScreenPositions: () => MarkerScreenPositions | null;
 }
 
 interface MazeCanvasProps {
@@ -26,6 +32,27 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
 
   useImperativeHandle(ref, () => ({
     getCanvas: () => canvasRef.current,
+    getMarkerScreenPositions: () => {
+      const canvas = canvasRef.current;
+      if (!canvas || !maze || cellSize === 0) return null;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const startCanvasX = offset.x + maze.start.x * cellSize + cellSize / 2;
+      const startCanvasY = offset.y + maze.start.y * cellSize + cellSize / 2;
+      const endCanvasX = offset.x + maze.end.x * cellSize + cellSize / 2;
+      const endCanvasY = offset.y + maze.end.y * cellSize + cellSize / 2;
+      return {
+        start: {
+          x: rect.left + startCanvasX / scaleX,
+          y: rect.top + startCanvasY / scaleY,
+        },
+        end: {
+          x: rect.left + endCanvasX / scaleX,
+          y: rect.top + endCanvasY / scaleY,
+        },
+      };
+    },
   }));
   const containerRef = useRef<HTMLDivElement>(null);
   const { maze, currentPath, gameStatus, startReplay, stopReplay, hintPath, heatmapEnabled, heatmapData, togglePause } = useGameStore();

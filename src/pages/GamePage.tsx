@@ -148,6 +148,7 @@ export const GamePage: React.FC = () => {
 
       {showTutorial && (
         <TutorialOverlay
+          canvasRef={mazeCanvasRef}
           onComplete={handleTutorialComplete}
           onSkip={handleTutorialSkip}
         />
