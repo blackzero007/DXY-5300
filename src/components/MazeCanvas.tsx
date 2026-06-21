@@ -1,8 +1,12 @@
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useCallback, useState, forwardRef, useImperativeHandle } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { usePathDrawing } from '@/hooks/usePathDrawing';
 import { useTimer } from '@/hooks/useTimer';
 import { PathPoint } from '@/types';
+
+export interface MazeCanvasRef {
+  getCanvas: () => HTMLCanvasElement | null;
+}
 
 interface MazeCanvasProps {
   replayPath?: PathPoint[];
@@ -10,12 +14,16 @@ interface MazeCanvasProps {
   onReplayComplete?: () => void;
 }
 
-export const MazeCanvas: React.FC<MazeCanvasProps> = ({
+export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
   replayPath,
   replaySpeed = 1,
   onReplayComplete,
-}) => {
+}, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    getCanvas: () => canvasRef.current,
+  }));
   const containerRef = useRef<HTMLDivElement>(null);
   const { maze, currentPath, gameStatus, startReplay, stopReplay, hintPath } = useGameStore();
   const {
@@ -339,4 +347,6 @@ export const MazeCanvas: React.FC<MazeCanvasProps> = ({
       )}
     </div>
   );
-};
+});
+
+MazeCanvas.displayName = 'MazeCanvas';

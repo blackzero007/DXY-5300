@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { RotateCcw, Play, Pause, Eye, Edit3, User, Undo2, Redo2, Lightbulb, Volume2, VolumeX } from 'lucide-react';
+import { RotateCcw, Play, Eye, Edit3, User, Undo2, Redo2, Lightbulb, Volume2, VolumeX, Download, Copy, Check } from 'lucide-react';
 import { getPlayerName, savePlayerName } from '@/utils/storage';
 import { audioManager } from '@/utils/audioManager';
+import { MazeCanvasRef } from './MazeCanvas';
+import { exportMazeAsImage, copyMazeToClipboard, generateFilename } from '@/utils/exportUtils';
 
-export const GameControls: React.FC = () => {
+interface GameControlsProps {
+  canvasRef: React.RefObject<MazeCanvasRef>;
+}
+
+export const GameControls: React.FC<GameControlsProps> = ({ canvasRef }) => {
   const {
     gameStatus,
     resetGame,
@@ -21,6 +27,8 @@ export const GameControls: React.FC = () => {
     volume,
     setSoundEnabled,
     setVolume,
+    difficulty,
+    elapsedTime,
   } = useGameStore();
 
   const playClick = () => {
@@ -32,6 +40,8 @@ export const GameControls: React.FC = () => {
   const [playerName, setPlayerName] = useState(getPlayerName());
   const [isEditingName, setIsEditingName] = useState(false);
   const [tempName, setTempName] = useState(playerName);
+  const [exportStatus, setExportStatus] = useState<'idle' | 'exporting' | 'success' | 'error'>('idle');
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copying' | 'success' | 'error'>('idle');
 
   const handleSaveName = () => {
     playClick();
@@ -46,6 +56,46 @@ export const GameControls: React.FC = () => {
     playClick();
     if (bestRecord) {
       startReplay();
+    }
+  };
+
+  const getWatermarkOptions = () => ({
+    date: maze?.date || '',
+    difficulty,
+    time: elapsedTime,
+    playerName,
+  });
+
+  const handleExport = async () => {
+    const canvas = canvasRef.current?.getCanvas();
+    if (!canvas || !maze) return;
+
+    setExportStatus('exporting');
+    try {
+      const options = getWatermarkOptions();
+      const filename = generateFilename(options);
+      await exportMazeAsImage(canvas, options, filename);
+      setExportStatus('success');
+      setTimeout(() => setExportStatus('idle'), 2000);
+    } catch {
+      setExportStatus('error');
+      setTimeout(() => setExportStatus('idle'), 2000);
+    }
+  };
+
+  const handleCopy = async () => {
+    const canvas = canvasRef.current?.getCanvas();
+    if (!canvas || !maze) return;
+
+    setCopyStatus('copying');
+    try {
+      const options = getWatermarkOptions();
+      await copyMazeToClipboard(canvas, options);
+      setCopyStatus('success');
+      setTimeout(() => setCopyStatus('idle'), 2000);
+    } catch {
+      setCopyStatus('error');
+      setTimeout(() => setCopyStatus('idle'), 3000);
     }
   };
 
@@ -142,6 +192,41 @@ export const GameControls: React.FC = () => {
             <Lightbulb className="w-4 h-4" />
             <span>{hintPath.length > 0 ? '提示已显示' : '提示/求解'}</span>
           </button>
+        )}
+
+        {gameStatus === 'completed' && (
+          <div className="space-y-2 mb-2">
+            <div className="text-sm text-gray-400 font-mono mb-1">导出图片</div>
+            <div className="flex gap-2">
+              <button
+                onClick={handleExport}
+                disabled={exportStatus === 'exporting' || copyStatus === 'copying'}
+                className="btn-neon-cyan flex-1 flex items-center justify-center gap-1 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {exportStatus === 'success' ? (
+                  <><Check className="w-4 h-4" /><span>已下载</span></>
+                ) : (
+                  <><Download className="w-4 h-4" /><span>导出</span></>
+                )}
+              </button>
+              <button
+                onClick={handleCopy}
+                disabled={exportStatus === 'exporting' || copyStatus === 'copying'}
+                className="btn-neon-purple flex-1 flex items-center justify-center gap-1 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {copyStatus === 'success' ? (
+                  <><Check className="w-4 h-4" /><span>已复制</span></>
+                ) : (
+                  <><Copy className="w-4 h-4" /><span>复制</span></>
+                )}
+              </button>
+            </div>
+            {(exportStatus === 'error' || copyStatus === 'error') && (
+              <div className="text-xs text-red-400 text-center">
+                {exportStatus === 'error' ? '导出失败' : '复制失败'}
+              </div>
+            )}
+          </div>
         )}
 
         <button

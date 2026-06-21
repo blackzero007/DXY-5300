@@ -1,17 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { MazeCanvas } from '@/components/MazeCanvas';
+import { MazeCanvas, MazeCanvasRef } from '@/components/MazeCanvas';
 import { Timer } from '@/components/Timer';
 import { DifficultySelector } from '@/components/DifficultySelector';
 import { GameControls } from '@/components/GameControls';
 import { Confetti } from '@/components/Confetti';
 import { StreakBanner } from '@/components/StreakBanner';
+import { CompletionModal } from '@/components/CompletionModal';
 import { GameRecord } from '@/types';
 
 export const GamePage: React.FC = () => {
   const { maze, generateNewMaze, gameStatus, bestRecord } = useGameStore();
   const [replayRecord, setReplayRecord] = useState<GameRecord | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [showCompletionModal, setShowCompletionModal] = useState(false);
+  const mazeCanvasRef = useRef<MazeCanvasRef>(null);
 
   useEffect(() => {
     if (!maze) {
@@ -22,6 +25,7 @@ export const GamePage: React.FC = () => {
   useEffect(() => {
     if (gameStatus === 'completed') {
       setShowConfetti(true);
+      setShowCompletionModal(true);
       const timer = setTimeout(() => setShowConfetti(false), 3000);
       return () => clearTimeout(timer);
     }
@@ -46,6 +50,7 @@ export const GamePage: React.FC = () => {
       <div className="flex-1 p-4 order-1 lg:order-2 min-h-0">
         {maze && (
           <MazeCanvas
+            ref={mazeCanvasRef}
             replayPath={replayPath}
             replaySpeed={1.5}
             onReplayComplete={handleReplayComplete}
@@ -54,8 +59,15 @@ export const GamePage: React.FC = () => {
       </div>
 
       <div className="w-full lg:w-72 p-4 flex flex-col gap-4 order-3">
-        <GameControls />
+        <GameControls canvasRef={mazeCanvasRef} />
       </div>
+
+      {showCompletionModal && gameStatus === 'completed' && mazeCanvasRef.current && (
+        <CompletionModal
+          canvasRef={{ current: mazeCanvasRef.current.getCanvas() }}
+          onClose={() => setShowCompletionModal(false)}
+        />
+      )}
     </div>
   );
 };
