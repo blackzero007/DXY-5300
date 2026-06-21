@@ -122,6 +122,55 @@ export function getLeaderboard(
   return data[key][stdDifficulty];
 }
 
+export function getFullLeaderboard(
+  type: LeaderboardType,
+  difficulty: Difficulty,
+  date?: string
+): LeaderboardEntry[] {
+  if (difficulty === 'custom') {
+    return [];
+  }
+  const targetDate = date || getTodayString();
+  const records = type === 'daily'
+    ? getRecordsByDate(targetDate, difficulty)
+    : getRecordsByWeek(targetDate, difficulty);
+
+  const bestByPlayer = new Map<string, GameRecord>();
+  records.forEach(record => {
+    const existing = bestByPlayer.get(record.playerName);
+    if (!existing || record.time < existing.time) {
+      bestByPlayer.set(record.playerName, record);
+    }
+  });
+
+  const sorted = Array.from(bestByPlayer.values())
+    .sort((a, b) => a.time - b.time)
+    .map((record, index) => ({
+      rank: index + 1,
+      playerName: record.playerName,
+      time: record.time,
+      date: record.date,
+      difficulty: record.difficulty as StandardDifficulty,
+    }));
+
+  return sorted;
+}
+
+export function getPlayerRank(
+  type: LeaderboardType,
+  difficulty: Difficulty,
+  playerName: string,
+  date?: string
+): { rank: number; entry: LeaderboardEntry | null; totalPlayers: number } {
+  const fullLeaderboard = getFullLeaderboard(type, difficulty, date);
+  const playerEntry = fullLeaderboard.find(e => e.playerName === playerName);
+  return {
+    rank: playerEntry ? playerEntry.rank : 0,
+    entry: playerEntry || null,
+    totalPlayers: fullLeaderboard.length,
+  };
+}
+
 export function getPlayerName(): string {
   const name = localStorage.getItem(STORAGE_KEYS.PLAYER_NAME);
   if (!name) {

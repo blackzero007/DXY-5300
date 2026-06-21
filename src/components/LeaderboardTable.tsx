@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Difficulty, LeaderboardType, DIFFICULTY_CONFIG, LeaderboardEntry } from '@/types';
-import { getLeaderboard } from '@/utils/storage';
+import { getLeaderboard, getPlayerName, getFullLeaderboard } from '@/utils/storage';
 import { formatTime, getTodayString } from '@/utils/dateUtils';
-import { Trophy, Medal, Award, Calendar, TrendingUp } from 'lucide-react';
+import { Trophy, Medal, Award, Calendar, TrendingUp, User } from 'lucide-react';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { getPlayerColor } from '@/lib/utils';
 
@@ -10,10 +10,44 @@ export const LeaderboardTable: React.FC = () => {
   const [type, setType] = useState<LeaderboardType>('daily');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [playerName, setPlayerName] = useState<string>('');
+  const [playerRankInfo, setPlayerRankInfo] = useState<{
+    rank: number;
+    entry: LeaderboardEntry | null;
+    totalPlayers: number;
+    adjacentEntries: LeaderboardEntry[];
+  } | null>(null);
 
   useEffect(() => {
     const data = getLeaderboard(type, difficulty);
     setEntries(data);
+
+    const name = getPlayerName();
+    setPlayerName(name);
+
+    const fullLeaderboard = getFullLeaderboard(type, difficulty);
+    const playerIndex = fullLeaderboard.findIndex(e => e.playerName === name);
+
+    if (playerIndex === -1) {
+      setPlayerRankInfo(null);
+    } else {
+      const playerEntry = fullLeaderboard[playerIndex];
+      const adjacent: LeaderboardEntry[] = [];
+      if (playerIndex > 0) {
+        adjacent.push(fullLeaderboard[playerIndex - 1]);
+      }
+      adjacent.push(playerEntry);
+      if (playerIndex < fullLeaderboard.length - 1) {
+        adjacent.push(fullLeaderboard[playerIndex + 1]);
+      }
+
+      setPlayerRankInfo({
+        rank: playerEntry.rank,
+        entry: playerEntry,
+        totalPlayers: fullLeaderboard.length,
+        adjacentEntries: adjacent,
+      });
+    }
   }, [type, difficulty]);
 
   const difficulties: Difficulty[] = ['easy', 'medium', 'hard'];
@@ -35,7 +69,10 @@ export const LeaderboardTable: React.FC = () => {
     }
   };
 
-  const getRankStyle = (rank: number) => {
+  const getRankStyle = (rank: number, isPlayer: boolean = false) => {
+    if (isPlayer) {
+      return 'bg-gradient-to-r from-neon-cyan/30 to-neon-purple/20 border-neon-cyan/50 shadow-[0_0_20px_rgba(0,255,255,0.3)]';
+    }
     switch (rank) {
       case 1:
         return 'bg-gradient-to-r from-yellow-500/20 to-amber-500/10 border-yellow-500/30';
@@ -46,6 +83,67 @@ export const LeaderboardTable: React.FC = () => {
       default:
         return 'bg-dark-800/50 border-white/5';
     }
+  };
+
+  const isPlayerInTop10 = playerRankInfo && playerRankInfo.rank <= 10;
+  const showMyRankSection = playerRankInfo && playerRankInfo.rank > 10;
+
+  const renderEntry = (entry: LeaderboardEntry, index: number, isPlayer: boolean = false, keyPrefix: string = '') => {
+    const playerColor = getPlayerColor(entry.playerName);
+    return (
+      <div
+        key={`${keyPrefix}${entry.playerName}-${entry.rank}`}
+        className={`
+          flex items-center gap-4 p-4 rounded-lg border transition-all duration-300 relative overflow-hidden
+          ${getRankStyle(entry.rank, isPlayer)}
+          ${entry.rank <= 3 && !isPlayer ? 'animate-pulse-neon' : ''}
+          ${isPlayer ? 'ring-2 ring-neon-cyan/50' : ''}
+        `}
+        style={{
+          animationDelay: `${index * 100}ms`,
+        }}
+      >
+        <div
+          className="absolute left-0 top-0 bottom-0 w-1"
+          style={{ backgroundColor: isPlayer ? '#00ffff' : playerColor }}
+        />
+        <div className="flex-shrink-0 pl-2">
+          {isPlayer ? (
+            <div className="w-6 h-6 flex items-center justify-center">
+              <User className="w-5 h-5 text-neon-cyan" />
+            </div>
+          ) : (
+            getRankIcon(entry.rank)
+          )}
+        </div>
+        <PlayerAvatar playerName={entry.playerName} size="md" />
+        <div className="flex-grow">
+          <div className="flex items-center gap-2">
+            <span className={`font-mono ${isPlayer ? 'text-neon-cyan font-bold' : 'text-white'}`}>
+              {entry.playerName}
+              {isPlayer && <span className="ml-2 text-xs text-neon-cyan/70">(我)</span>}
+            </span>
+            <span
+              className="w-2 h-2 rounded-full"
+              style={{ backgroundColor: isPlayer ? '#00ffff' : playerColor }}
+            />
+          </div>
+          <div className="text-xs text-gray-500">
+            {entry.date}
+          </div>
+        </div>
+        <div className="text-right">
+          <div className={`font-display text-xl ${isPlayer ? 'neon-text-cyan' : entry.rank === 1 ? 'neon-text-yellow' : entry.rank === 2 ? 'text-gray-300' : entry.rank === 3 ? 'text-amber-500' : 'neon-text-cyan'}`}>
+            {formatTime(entry.time)}
+          </div>
+          {isPlayer && (
+            <div className="text-xs text-gray-400 font-mono mt-1">
+              第 {entry.rank} 名
+            </div>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -107,50 +205,29 @@ export const LeaderboardTable: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-2">
-            {entries.map((entry, index) => {
-              const playerColor = getPlayerColor(entry.playerName);
-              return (
-                <div
-                  key={index}
-                  className={`
-                    flex items-center gap-4 p-4 rounded-lg border transition-all duration-300 relative overflow-hidden
-                    ${getRankStyle(entry.rank)}
-                    ${entry.rank <= 3 ? 'animate-pulse-neon' : ''}
-                  `}
-                  style={{
-                    animationDelay: `${index * 100}ms`,
-                  }}
-                >
-                  <div
-                    className="absolute left-0 top-0 bottom-0 w-1"
-                    style={{ backgroundColor: playerColor }}
-                  />
-                  <div className="flex-shrink-0 pl-2">
-                    {getRankIcon(entry.rank)}
-                  </div>
-                  <PlayerAvatar playerName={entry.playerName} size="md" />
-                  <div className="flex-grow">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-white">
-                        {entry.playerName}
-                      </span>
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: playerColor }}
-                      />
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {entry.date}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className={`font-display text-xl ${entry.rank === 1 ? 'neon-text-yellow' : entry.rank === 2 ? 'text-gray-300' : entry.rank === 3 ? 'text-amber-500' : 'neon-text-cyan'}`}>
-                      {formatTime(entry.time)}
-                    </div>
-                  </div>
+            {entries.map((entry, index) =>
+              renderEntry(entry, index, entry.playerName === playerName, 'top-')
+            )}
+
+            {showMyRankSection && (
+              <>
+                <div className="flex items-center gap-4 py-2">
+                  <div className="flex-grow h-px bg-gradient-to-r from-transparent via-neon-purple/30 to-transparent" />
+                  <span className="text-xs text-gray-500 font-mono px-3">
+                    · 我的排名 ·
+                  </span>
+                  <div className="flex-grow h-px bg-gradient-to-r from-transparent via-neon-purple/30 to-transparent" />
                 </div>
-              );
-            })}
+
+                {playerRankInfo.adjacentEntries.map((entry, index) =>
+                  renderEntry(entry, index, entry.playerName === playerName, 'my-')
+                )}
+
+                <div className="text-center text-xs text-gray-500 font-mono pt-2">
+                  共 {playerRankInfo.totalPlayers} 位玩家参与排名
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
