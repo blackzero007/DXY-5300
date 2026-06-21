@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Trophy, History, Hexagon, Award } from 'lucide-react';
+import { Home, Trophy, History, Hexagon, Award, Swords } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { audioManager } from '@/utils/audioManager';
 
@@ -10,6 +10,7 @@ export const Navigation: React.FC = () => {
 
   const navItems = [
     { path: '/', label: '游戏', icon: <Home className="w-5 h-5" /> },
+    { path: '/battle', label: '对战', icon: <Swords className="w-5 h-5" /> },
     { path: '/leaderboard', label: '排行榜', icon: <Trophy className="w-5 h-5" /> },
     { path: '/achievements', label: '成就', icon: <Award className="w-5 h-5" /> },
     { path: '/history', label: '历史记录', icon: <History className="w-5 h-5" /> },

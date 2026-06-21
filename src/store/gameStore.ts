@@ -1,10 +1,18 @@
 import { create } from 'zustand';
-import { PathPoint, Difficulty, GameState, GameRecord, CheckInData, Achievement } from '@/types';
+import { PathPoint, Difficulty, GameState, GameRecord, CheckInData, Achievement, PlayerState, GameMode } from '@/types';
 import { generateMaze, findShortestPath, canMoveBetween } from '@/utils/mazeGenerator';
 import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
 import { audioManager } from '@/utils/audioManager';
 import { checkAchievements } from '@/utils/achievementService';
+
+const initialPlayerState = (): PlayerState => ({
+  path: [],
+  isDrawing: false,
+  elapsedTime: 0,
+  finished: false,
+  finishTime: null,
+});
 
 interface GameStore extends GameState {
   undoStack: PathPoint[][];
@@ -38,6 +46,14 @@ interface GameStore extends GameState {
   clearNewlyUnlockedAchievements: () => void;
   addNewlyUnlockedAchievement: (achievement: Achievement) => void;
   moveByDirection: (direction: 'up' | 'down' | 'left' | 'right') => void;
+  setGameMode: (mode: GameMode) => void;
+  battleStartDrawing: (player: 1 | 2) => void;
+  battleStopDrawing: (player: 1 | 2) => void;
+  battleAddPathPoint: (player: 1 | 2, point: PathPoint) => void;
+  battleTruncatePath: (player: 1 | 2, index: number) => void;
+  battleCompletePlayer: (player: 1 | 2) => void;
+  battleSetElapsedTime: (player: 1 | 2, time: number) => void;
+  resetBattleGame: () => void;
 }
 
 export const useGameStore = create<GameStore>((set, get) => {
@@ -61,6 +77,10 @@ export const useGameStore = create<GameStore>((set, get) => {
     soundEnabled: soundSettings.enabled,
     volume: soundSettings.volume,
     newlyUnlockedAchievements: [],
+    gameMode: 'single',
+    player1: initialPlayerState(),
+    player2: initialPlayerState(),
+    winner: null,
 
     setDifficulty: (difficulty) => {
       set({ difficulty });
@@ -340,6 +360,140 @@ export const useGameStore = create<GameStore>((set, get) => {
 
       const timestamp = Date.now() - (state.startTime || Date.now());
       state.addPathPoint({ x: newX, y: newY, timestamp });
+    },
+
+    setGameMode: (mode) => {
+      set({
+        gameMode: mode,
+        currentPath: [],
+        isDrawing: false,
+        gameStatus: 'idle',
+        elapsedTime: 0,
+        startTime: null,
+        undoStack: [],
+        redoStack: [],
+        hintPath: [],
+        player1: initialPlayerState(),
+        player2: initialPlayerState(),
+        winner: null,
+      });
+    },
+
+    battleStartDrawing: (player) => {
+      const state = get();
+      if (state.gameStatus === 'completed') return;
+      if (state.gameStatus === 'idle') {
+        set({ gameStatus: 'playing', startTime: Date.now() });
+      }
+      if (player === 1) {
+        set({ player1: { ...state.player1, isDrawing: true } });
+      } else {
+        set({ player2: { ...state.player2, isDrawing: true } });
+      }
+    },
+
+    battleStopDrawing: (player) => {
+      const state = get();
+      if (player === 1) {
+        set({ player1: { ...state.player1, isDrawing: false } });
+      } else {
+        set({ player2: { ...state.player2, isDrawing: false } });
+      }
+    },
+
+    battleAddPathPoint: (player, point) => {
+      const state = get();
+      if (state.gameStatus !== 'playing') return;
+
+      const playerState = player === 1 ? state.player1 : state.player2;
+      if (!playerState.isDrawing) return;
+
+      const newPath = [...playerState.path];
+      const lastPoint = newPath[newPath.length - 1];
+
+      if (!lastPoint || lastPoint.x !== point.x || lastPoint.y !== point.y) {
+        const timestamp = Date.now() - (state.startTime || Date.now());
+        newPath.push({ ...point, timestamp });
+
+        if (player === 1) {
+          set({ player1: { ...state.player1, path: newPath } });
+        } else {
+          set({ player2: { ...state.player2, path: newPath } });
+        }
+
+        if (state.soundEnabled) {
+          audioManager.playMove();
+        }
+
+        if (state.maze && point.x === state.maze.end.x && point.y === state.maze.end.y) {
+          get().battleCompletePlayer(player);
+        }
+      }
+    },
+
+    battleTruncatePath: (player, index) => {
+      const state = get();
+      if (state.gameStatus !== 'playing') return;
+      const playerState = player === 1 ? state.player1 : state.player2;
+      const newPath = playerState.path.slice(0, index + 1);
+      if (newPath.length !== playerState.path.length) {
+        if (player === 1) {
+          set({ player1: { ...state.player1, path: newPath } });
+        } else {
+          set({ player2: { ...state.player2, path: newPath } });
+        }
+      }
+    },
+
+    battleCompletePlayer: (player) => {
+      const state = get();
+      if (state.gameStatus !== 'playing') return;
+
+      const finishTime = Date.now() - (state.startTime || Date.now());
+      const otherPlayer = player === 1 ? state.player2 : state.player1;
+
+      if (player === 1) {
+        set({
+          player1: { ...state.player1, finished: true, finishTime, isDrawing: false },
+        });
+      } else {
+        set({
+          player2: { ...state.player2, finished: true, finishTime, isDrawing: false },
+        });
+      }
+
+      if (!otherPlayer.finished) {
+        set({ winner: player, gameStatus: 'completed' });
+      }
+
+      if (state.soundEnabled) {
+        audioManager.playVictory();
+      }
+    },
+
+    battleSetElapsedTime: (player, time) => {
+      const state = get();
+      if (player === 1) {
+        set({ player1: { ...state.player1, elapsedTime: time } });
+      } else {
+        set({ player2: { ...state.player2, elapsedTime: time } });
+      }
+    },
+
+    resetBattleGame: () => {
+      set({
+        currentPath: [],
+        isDrawing: false,
+        gameStatus: 'idle',
+        elapsedTime: 0,
+        startTime: null,
+        undoStack: [],
+        redoStack: [],
+        hintPath: [],
+        player1: initialPlayerState(),
+        player2: initialPlayerState(),
+        winner: null,
+      });
     },
   };
 });

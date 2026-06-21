@@ -9,6 +9,7 @@ import { Confetti } from '@/components/Confetti';
 import { StreakBanner } from '@/components/StreakBanner';
 import { CompletionModal } from '@/components/CompletionModal';
 import { AchievementToast } from '@/components/AchievementToast';
+import { BattleModeSelector } from '@/components/BattleModeSelector';
 import { GameRecord, Achievement } from '@/types';
 
 export const GamePage: React.FC = () => {
@@ -69,6 +70,7 @@ export const GamePage: React.FC = () => {
         <Timer />
         <DifficultySelector />
         <ThemeSelector />
+        <BattleModeSelector />
       </div>
 
       <div className="flex-1 p-4 order-1 lg:order-2 min-h-0">

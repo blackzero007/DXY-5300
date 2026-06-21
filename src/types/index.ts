@@ -62,6 +62,16 @@ export interface LeaderboardEntry {
 
 export type LeaderboardType = 'daily' | 'weekly';
 
+export type GameMode = 'single' | 'battle';
+
+export interface PlayerState {
+  path: PathPoint[];
+  isDrawing: boolean;
+  elapsedTime: number;
+  finished: boolean;
+  finishTime: number | null;
+}
+
 export interface GameState {
   maze: Maze | null;
   currentPath: PathPoint[];
@@ -71,6 +81,10 @@ export interface GameState {
   startTime: number | null;
   difficulty: Difficulty;
   bestRecord: GameRecord | null;
+  gameMode: GameMode;
+  player1: PlayerState;
+  player2: PlayerState;
+  winner: 1 | 2 | null;
 }
 
 export const DIFFICULTY_CONFIG: Record<Difficulty, { width: number; height: number; label: string }> = {
