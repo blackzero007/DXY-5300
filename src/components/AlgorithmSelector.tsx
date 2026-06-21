@@ -15,7 +15,7 @@ export const AlgorithmSelector: React.FC = () => {
   const { algorithm, setAlgorithm, gameStatus, soundEnabled, gamePlayMode } = useGameStore();
 
   const handleAlgorithmChange = (newAlgorithm: Algorithm) => {
-    if (gameStatus === 'playing') return;
+    if (gameStatus === 'playing' || gameStatus === 'paused') return;
     if (gamePlayMode !== 'standard') return;
     if (soundEnabled) {
       audioManager.playClick();
@@ -23,7 +23,7 @@ export const AlgorithmSelector: React.FC = () => {
     setAlgorithm(newAlgorithm);
   };
 
-  const disabled = gameStatus === 'playing' || gamePlayMode !== 'standard';
+  const disabled = gameStatus === 'playing' || gameStatus === 'paused' || gamePlayMode !== 'standard';
 
   return (
     <div className="glass-card p-4 neon-border-purple">

@@ -63,7 +63,7 @@ export const DifficultySelector: React.FC<DifficultySelectorProps> = ({ onSelect
   const difficulties: Difficulty[] = ['easy', 'medium', 'hard'];
 
   const handleDifficultyChange = (newDifficulty: Difficulty) => {
-    if (gameStatus === 'playing') return;
+    if (gameStatus === 'playing' || gameStatus === 'paused') return;
     if (soundEnabled) {
       audioManager.playClick();
     }
@@ -71,7 +71,7 @@ export const DifficultySelector: React.FC<DifficultySelectorProps> = ({ onSelect
   };
 
   const handleCustomClick = () => {
-    if (gameStatus === 'playing') return;
+    if (gameStatus === 'playing' || gameStatus === 'paused') return;
     if (soundEnabled) {
       audioManager.playClick();
     }
@@ -93,14 +93,14 @@ export const DifficultySelector: React.FC<DifficultySelectorProps> = ({ onSelect
             <button
               key={d}
               onClick={() => handleDifficultyChange(d)}
-              disabled={gameStatus === 'playing'}
+              disabled={gameStatus === 'playing' || gameStatus === 'paused'}
               className={`
                 flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-300
                 ${isActive 
                   ? `${styles.activeBg} border-2 ${styles.activeBorder} ${styles.activeShadow}`
                   : 'bg-transparent border-2 border-transparent hover:bg-white/5'
                 }
-                ${gameStatus === 'playing' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
+                ${gameStatus === 'playing' || gameStatus === 'paused' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
               `}
             >
               <span className={isActive ? styles.iconColor : 'text-gray-400'}>
@@ -120,14 +120,14 @@ export const DifficultySelector: React.FC<DifficultySelectorProps> = ({ onSelect
 
         <button
           onClick={handleCustomClick}
-          disabled={gameStatus === 'playing'}
+          disabled={gameStatus === 'playing' || gameStatus === 'paused'}
           className={`
             flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-300
             ${isCustomActive 
               ? `${difficultyStyles.custom.activeBg} border-2 ${difficultyStyles.custom.activeBorder} ${difficultyStyles.custom.activeShadow}`
               : 'bg-transparent border-2 border-transparent hover:bg-white/5 hover:border-neon-yellow/30'
             }
-            ${gameStatus === 'playing' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
+            ${gameStatus === 'playing' || gameStatus === 'paused' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
           `}
         >
           <span className={isCustomActive ? difficultyStyles.custom.iconColor : 'text-gray-400'}>
