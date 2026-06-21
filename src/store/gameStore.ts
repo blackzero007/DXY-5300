@@ -28,7 +28,7 @@ interface GameStore extends GameState {
   difficultyCompletionCount: Record<'easy' | 'medium' | 'hard', number>;
   isDifficultyUnlocked: (difficulty: Difficulty) => boolean;
   refreshDifficultyCompletionCount: () => void;
-  setDifficulty: (difficulty: Difficulty) => void;
+  setDifficulty: (difficulty: Difficulty, force?: boolean) => void;
   setAlgorithm: (algorithm: Algorithm) => void;
   generateNewMaze: () => void;
   generateNewCustomMaze: (config: CustomMazeConfig) => void;
@@ -129,10 +129,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       });
     },
 
-    setDifficulty: (difficulty) => {
+    setDifficulty: (difficulty, force = false) => {
       const state = get();
       if (state.gameStatus === 'paused') return;
-      if (!state.isDifficultyUnlocked(difficulty)) return;
+      if (!force && !state.isDifficultyUnlocked(difficulty)) return;
       set({ difficulty });
       const newState = get();
       if (newState.maze) {

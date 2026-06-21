@@ -22,7 +22,7 @@ export const HistoryPage: React.FC = () => {
     : records.filter(r => r.difficulty === filterDifficulty);
 
   const handleReplay = (record: GameRecord) => {
-    setDifficulty(record.difficulty);
+    setDifficulty(record.difficulty, true);
     generateNewMaze();
     navigate('/');
   };
