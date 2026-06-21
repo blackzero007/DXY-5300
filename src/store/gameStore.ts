@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 import { Maze, PathPoint, Difficulty, GameState, GameRecord } from '@/types';
-import { generateMaze } from '@/utils/mazeGenerator';
+import { generateMaze, findShortestPath } from '@/utils/mazeGenerator';
 import { getPlayerName, saveGameRecord, getBestRecord } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
 
 interface GameStore extends GameState {
   undoStack: PathPoint[][];
   redoStack: PathPoint[][];
+  hintPath: { x: number; y: number }[];
   setDifficulty: (difficulty: Difficulty) => void;
   generateNewMaze: () => void;
   startDrawing: () => void;
@@ -24,6 +25,8 @@ interface GameStore extends GameState {
   redo: () => void;
   canUndo: () => boolean;
   canRedo: () => boolean;
+  showHintPath: () => void;
+  hideHintPath: () => void;
 }
 
 export const useGameStore = create<GameStore>((set, get) => ({
@@ -31,6 +34,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   currentPath: [],
   undoStack: [],
   redoStack: [],
+  hintPath: [],
   isDrawing: false,
   gameStatus: 'idle',
   elapsedTime: 0,
@@ -44,7 +48,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (state.maze) {
       const newMaze = generateMaze(difficulty);
       const best = getBestRecord(newMaze.id);
-      set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [] });
+      set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [], hintPath: [] });
     }
   },
 
@@ -52,7 +56,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     const maze = generateMaze(state.difficulty);
     const best = getBestRecord(maze.id);
-    set({ maze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [] });
+    set({ maze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [] });
   },
 
   startDrawing: () => {
@@ -105,11 +109,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   clearPath: () => {
-    set({ currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [] });
+    set({ currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [] });
   },
 
   startGame: () => {
-    set({ gameStatus: 'playing', startTime: Date.now(), currentPath: [], undoStack: [], redoStack: [] });
+    set({ gameStatus: 'playing', startTime: Date.now(), currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
   },
 
   completeGame: () => {
@@ -147,6 +151,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       startTime: null,
       undoStack: [],
       redoStack: [],
+      hintPath: [],
     });
   },
 
@@ -155,11 +160,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   startReplay: () => {
-    set({ gameStatus: 'replaying', currentPath: [], undoStack: [], redoStack: [] });
+    set({ gameStatus: 'replaying', currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
   },
 
   stopReplay: () => {
-    set({ gameStatus: 'idle', currentPath: [], undoStack: [], redoStack: [] });
+    set({ gameStatus: 'idle', currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
   },
 
   undo: () => {
@@ -194,5 +199,25 @@ export const useGameStore = create<GameStore>((set, get) => ({
   canRedo: () => {
     const state = get();
     return state.redoStack.length > 0 && state.gameStatus === 'playing';
+  },
+
+  showHintPath: () => {
+    const state = get();
+    if (!state.maze || state.gameStatus !== 'playing') return;
+
+    const shortestPath = findShortestPath(
+      state.maze.cells,
+      state.maze.start,
+      state.maze.end
+    );
+    set({ hintPath: shortestPath });
+
+    setTimeout(() => {
+      set({ hintPath: [] });
+    }, 3000);
+  },
+
+  hideHintPath: () => {
+    set({ hintPath: [] });
   },
 }));

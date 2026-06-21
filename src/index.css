@@ -86,6 +86,11 @@ body {
     @apply btn-neon border-neon-green text-neon-green
            hover:bg-neon-green/20 hover:shadow-neon-green;
   }
+
+  .btn-neon-yellow {
+    @apply btn-neon border-neon-yellow text-neon-yellow
+           hover:bg-neon-yellow/20 hover:shadow-neon-yellow;
+  }
 }
 
 /* Custom scrollbar */

@@ -32,6 +32,7 @@ export default {
         'neon-purple': '0 0 5px #a855f7, 0 0 10px #a855f7, 0 0 20px #a855f7',
         'neon-pink': '0 0 5px #ec4899, 0 0 10px #ec4899, 0 0 20px #ec4899',
         'neon-green': '0 0 5px #10b981, 0 0 10px #10b981, 0 0 20px #10b981',
+        'neon-yellow': '0 0 5px #fbbf24, 0 0 10px #fbbf24, 0 0 20px #fbbf24',
       },
       animation: {
         'pulse-neon': 'pulse-neon 2s ease-in-out infinite',

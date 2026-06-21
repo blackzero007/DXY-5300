@@ -17,7 +17,7 @@ export const MazeCanvas: React.FC<MazeCanvasProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const { maze, currentPath, gameStatus, startReplay, stopReplay } = useGameStore();
+  const { maze, currentPath, gameStatus, startReplay, stopReplay, hintPath } = useGameStore();
   const {
     handleMouseDown,
     handleMouseMove,
@@ -161,6 +161,33 @@ export const MazeCanvas: React.FC<MazeCanvasProps> = ({
 
     ctx.shadowBlur = 0;
 
+    if (hintPath.length > 1) {
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+      ctx.lineWidth = cellSize * 0.3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([cellSize * 0.3, cellSize * 0.2]);
+      ctx.shadowColor = 'rgba(251, 191, 36, 0.5)';
+      ctx.shadowBlur = 10;
+
+      ctx.beginPath();
+      ctx.moveTo(
+        hintPath[0].x * cellSize + cellSize / 2,
+        hintPath[0].y * cellSize + cellSize / 2
+      );
+
+      for (let i = 1; i < hintPath.length; i++) {
+        ctx.lineTo(
+          hintPath[i].x * cellSize + cellSize / 2,
+          hintPath[i].y * cellSize + cellSize / 2
+        );
+      }
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.shadowBlur = 0;
+    }
+
     const pathToDraw = gameStatus === 'replaying' && replayPath
       ? replayPath.slice(0, replayIndex)
       : currentPath;
@@ -216,7 +243,7 @@ export const MazeCanvas: React.FC<MazeCanvasProps> = ({
     }
 
     ctx.restore();
-  }, [maze, currentPath, cellSize, offset, gameStatus, replayPath, replayIndex]);
+  }, [maze, currentPath, cellSize, offset, gameStatus, replayPath, replayIndex, hintPath]);
 
   useEffect(() => {
     drawMaze();

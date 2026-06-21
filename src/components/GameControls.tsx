@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { RotateCcw, Play, Pause, Eye, Edit3, User, Undo2, Redo2 } from 'lucide-react';
+import { RotateCcw, Play, Pause, Eye, Edit3, User, Undo2, Redo2, Lightbulb } from 'lucide-react';
 import { getPlayerName, savePlayerName } from '@/utils/storage';
 
 export const GameControls: React.FC = () => {
@@ -14,6 +14,8 @@ export const GameControls: React.FC = () => {
     redo,
     canUndo,
     canRedo,
+    showHintPath,
+    hintPath,
   } = useGameStore();
 
   const [playerName, setPlayerName] = useState(getPlayerName());
@@ -105,6 +107,18 @@ export const GameControls: React.FC = () => {
               <span className="text-sm">重做</span>
             </button>
           </div>
+        )}
+
+        {gameStatus === 'playing' && (
+          <button
+            onClick={showHintPath}
+            disabled={hintPath.length > 0}
+            className="btn-neon-yellow flex items-center justify-center gap-2 w-full disabled:opacity-40 disabled:cursor-not-allowed"
+            title="提示/求解 (Ctrl+H)"
+          >
+            <Lightbulb className="w-4 h-4" />
+            <span>{hintPath.length > 0 ? '提示已显示' : '提示/求解'}</span>
+          </button>
         )}
 
         <button

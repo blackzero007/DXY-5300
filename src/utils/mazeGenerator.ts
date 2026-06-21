@@ -188,3 +188,63 @@ export function canMoveBetween(cells: Cell[][], fromX: number, fromY: number, to
 
   return false;
 }
+
+interface BFSNode {
+  x: number;
+  y: number;
+  path: { x: number; y: number }[];
+}
+
+export function findShortestPath(
+  cells: Cell[][],
+  start: { x: number; y: number },
+  end: { x: number; y: number }
+): { x: number; y: number }[] {
+  const height = cells.length;
+  const width = cells[0].length;
+
+  const visited = new Set<string>();
+  const queue: BFSNode[] = [];
+
+  queue.push({ x: start.x, y: start.y, path: [{ x: start.x, y: start.y }] });
+  visited.add(`${start.x},${start.y}`);
+
+  const directions = [
+    { dx: 0, dy: -1, wall: 'top' },
+    { dx: 1, dy: 0, wall: 'right' },
+    { dx: 0, dy: 1, wall: 'bottom' },
+    { dx: -1, dy: 0, wall: 'left' },
+  ];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+
+    if (current.x === end.x && current.y === end.y) {
+      return current.path;
+    }
+
+    const currentCell = cells[current.y][current.x];
+
+    for (const dir of directions) {
+      const nx = current.x + dir.dx;
+      const ny = current.y + dir.dy;
+      const key = `${nx},${ny}`;
+
+      if (
+        nx >= 0 && nx < width &&
+        ny >= 0 && ny < height &&
+        !visited.has(key) &&
+        !currentCell.walls[dir.wall as keyof typeof currentCell.walls]
+      ) {
+        visited.add(key);
+        queue.push({
+          x: nx,
+          y: ny,
+          path: [...current.path, { x: nx, y: ny }],
+        });
+      }
+    }
+  }
+
+  return [];
+}

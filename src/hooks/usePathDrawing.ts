@@ -15,6 +15,8 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
     undo,
     redo,
     gameStatus,
+    showHintPath,
+    hintPath,
   } = useGameStore();
 
   const cellSizeRef = useRef<number>(0);
@@ -135,6 +137,11 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
       } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
         e.preventDefault();
         redo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'h') {
+        e.preventDefault();
+        if (hintPath.length === 0) {
+          showHintPath();
+        }
       }
     };
 
@@ -147,7 +154,7 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
       window.removeEventListener('touchend', handleGlobalTouchEnd);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [handleEnd, undo, redo]);
+  }, [handleEnd, undo, redo, showHintPath, hintPath.length]);
 
   return {
     handleMouseDown,
