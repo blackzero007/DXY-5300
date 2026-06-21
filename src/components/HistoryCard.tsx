@@ -1,13 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { GameRecord, Difficulty, DIFFICULTY_CONFIG, CustomMazeRecord } from '@/types';
 import { formatTime } from '@/utils/dateUtils';
-import { Clock, Calendar, Target, Eye } from 'lucide-react';
+import { Clock, Calendar, Target, Eye, RotateCcw } from 'lucide-react';
 import { getCustomMazeRecords, getMazeDataForRecord } from '@/utils/storage';
 import { MazeThumbnail } from './MazeThumbnail';
 
 interface HistoryCardProps {
   record: GameRecord;
   onReplay: (record: GameRecord) => void;
+  onRechallenge: (record: GameRecord) => void;
 }
 
 const difficultyStyles: Record<Difficulty, { iconColor: string; textColor: string }> = {
@@ -17,7 +18,7 @@ const difficultyStyles: Record<Difficulty, { iconColor: string; textColor: strin
   custom: { iconColor: 'text-neon-yellow', textColor: 'text-neon-yellow' },
 };
 
-export const HistoryCard: React.FC<HistoryCardProps> = ({ record, onReplay }) => {
+export const HistoryCard: React.FC<HistoryCardProps> = ({ record, onReplay, onRechallenge }) => {
   const [isHovered, setIsHovered] = useState(false);
 
   const styles = difficultyStyles[record.difficulty];
@@ -108,16 +109,28 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ record, onReplay }) =>
             <div className="text-sm text-gray-500 font-mono">
               路径长度: {record.path.length} 步
             </div>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onReplay(record);
-              }}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-neon-cyan/10 text-neon-cyan hover:bg-neon-cyan/20 transition-all duration-300 hover:shadow-neon-cyan"
-            >
-              <Eye className="w-4 h-4" />
-              <span className="font-mono text-sm">回放路径</span>
-            </button>
+            <div className="flex gap-2">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onReplay(record);
+                }}
+                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-neon-cyan/10 text-neon-cyan hover:bg-neon-cyan/20 transition-all duration-300 hover:shadow-neon-cyan"
+              >
+                <Eye className="w-4 h-4" />
+                <span className="font-mono text-sm">回放路径</span>
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRechallenge(record);
+                }}
+                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-neon-purple/10 text-neon-purple hover:bg-neon-purple/20 transition-all duration-300 hover:shadow-neon-purple"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span className="font-mono text-sm">再次挑战</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

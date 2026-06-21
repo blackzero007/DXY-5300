@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { PathPoint, Difficulty, Algorithm, GameState, GameRecord, CheckInData, Achievement, PlayerState, GameMode, CustomMazeConfig, HeatmapCell } from '@/types';
-import { generateMaze, findShortestPath, canMoveBetween, generateCustomMaze } from '@/utils/mazeGenerator';
-import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings, saveCustomMazeRecord, getHeatmapData, getDifficultyCompletionCount } from '@/utils/storage';
+import { PathPoint, Difficulty, Algorithm, GameState, GameRecord, CheckInData, Achievement, PlayerState, GameMode, CustomMazeConfig, HeatmapCell, Maze } from '@/types';
+import { generateMaze, findShortestPath, canMoveBetween, generateCustomMaze, generateMazeForDate, generateCustomMazeWithSeed } from '@/utils/mazeGenerator';
+import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings, saveCustomMazeRecord, getHeatmapData, getDifficultyCompletionCount, getCustomMazeRecords } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
 import { audioManager } from '@/utils/audioManager';
 import { checkAchievements } from '@/utils/achievementService';
@@ -26,6 +26,7 @@ interface GameStore extends GameState {
   heatmapData: HeatmapCell[];
   previousStatus: 'idle' | 'playing' | 'completed' | 'replaying' | 'paused' | null;
   difficultyCompletionCount: Record<'easy' | 'medium' | 'hard', number>;
+  pendingRechallengeRecord: GameRecord | null;
   isDifficultyUnlocked: (difficulty: Difficulty) => boolean;
   refreshDifficultyCompletionCount: () => void;
   setDifficulty: (difficulty: Difficulty, force?: boolean) => void;
@@ -33,6 +34,8 @@ interface GameStore extends GameState {
   generateNewMaze: () => void;
   generateNewCustomMaze: (config: CustomMazeConfig) => void;
   setGamePlayMode: (mode: 'standard' | 'custom') => void;
+  setPendingRechallengeRecord: (record: GameRecord | null) => void;
+  loadMazeFromRecord: (record: GameRecord) => void;
   startDrawing: () => void;
   stopDrawing: () => void;
   addPathPoint: (point: PathPoint) => void;
@@ -106,6 +109,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       medium: getDifficultyCompletionCount('medium'),
       hard: getDifficultyCompletionCount('hard'),
     },
+    pendingRechallengeRecord: null,
 
     isDifficultyUnlocked: (difficulty) => {
       if (difficulty === 'easy' || difficulty === 'custom') return true;
@@ -195,6 +199,53 @@ export const useGameStore = create<GameStore>((set, get) => {
       } else {
         set({ gamePlayMode: mode });
       }
+    },
+
+    setPendingRechallengeRecord: (record) => {
+      set({ pendingRechallengeRecord: record });
+    },
+
+    loadMazeFromRecord: (record) => {
+      const state = get();
+      if (state.gameStatus === 'paused') return;
+
+      let maze: Maze;
+
+      if (record.difficulty === 'custom') {
+        const customRecords = getCustomMazeRecords();
+        const customRecord = customRecords.find(
+          (cr) => cr.time === record.time && cr.pathLength === record.path.length
+        );
+        if (!customRecord) return;
+        maze = generateCustomMazeWithSeed(customRecord.config, customRecord.seed);
+      } else {
+        const algorithm = (() => {
+          const parts = record.mazeId.split('-');
+          const algo = parts[parts.length - 1] as Algorithm;
+          if (['prim', 'dfs', 'kruskal', 'wilson'].includes(algo)) {
+            return algo;
+          }
+          return 'prim';
+        })();
+        maze = generateMazeForDate(record.difficulty, algorithm, record.date);
+      }
+
+      const best = getBestRecord(maze.id);
+      set({
+        maze,
+        bestRecord: best,
+        difficulty: record.difficulty,
+        currentPath: [],
+        gameStatus: 'idle',
+        elapsedTime: 0,
+        startTime: null,
+        undoStack: [],
+        redoStack: [],
+        hintPath: [],
+        previousStatus: null,
+        pendingRechallengeRecord: null,
+        gamePlayMode: record.difficulty === 'custom' ? 'custom' : 'standard',
+      });
     },
 
     startDrawing: () => {

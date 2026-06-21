@@ -15,7 +15,7 @@ import { BattleModeSelector } from '@/components/BattleModeSelector';
 import { GameRecord, Achievement } from '@/types';
 
 export const GamePage: React.FC = () => {
-  const { maze, generateNewMaze, gameStatus, bestRecord, newlyUnlockedAchievements, clearNewlyUnlockedAchievements, gamePlayMode } = useGameStore();
+  const { maze, generateNewMaze, gameStatus, bestRecord, newlyUnlockedAchievements, clearNewlyUnlockedAchievements, gamePlayMode, pendingRechallengeRecord, loadMazeFromRecord } = useGameStore();
   const [replayRecord, setReplayRecord] = useState<GameRecord | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
@@ -25,10 +25,12 @@ export const GamePage: React.FC = () => {
   const mazeCanvasRef = useRef<MazeCanvasRef>(null);
 
   useEffect(() => {
-    if (!maze) {
+    if (pendingRechallengeRecord) {
+      loadMazeFromRecord(pendingRechallengeRecord);
+    } else if (!maze) {
       generateNewMaze();
     }
-  }, [maze, generateNewMaze]);
+  }, [maze, generateNewMaze, pendingRechallengeRecord, loadMazeFromRecord]);
 
   useEffect(() => {
     if (gameStatus === 'completed') {

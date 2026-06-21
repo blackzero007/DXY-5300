@@ -320,7 +320,10 @@ export function generateCustomMaze(config: CustomMazeConfig): Maze {
 }
 
 export function generateMaze(difficulty: Difficulty, algorithm: Algorithm = 'prim'): Maze {
-  const date = getTodayString();
+  return generateMazeForDate(difficulty, algorithm, getTodayString());
+}
+
+export function generateMazeForDate(difficulty: Difficulty, algorithm: Algorithm, date: string): Maze {
   const seed = generateDailySeed(date, difficulty);
 
   let width: number, height: number;
@@ -367,6 +370,42 @@ export function generateMaze(difficulty: Difficulty, algorithm: Algorithm = 'pri
     cells,
     start: { x: 0, y: 0 },
     end: { x: width - 1, y: height - 1 },
+    algorithm,
+    seed,
+  };
+}
+
+export function generateCustomMazeWithSeed(config: CustomMazeConfig, seed: number): Maze {
+  const { width, height, algorithm, startCorner, endCorner } = config;
+  const timestamp = Date.now();
+
+  let cells: Cell[][];
+  switch (algorithm) {
+    case 'prim':
+      cells = generatePrimMaze(width, height, seed);
+      break;
+    case 'dfs':
+      cells = generateDFSMaze(width, height, seed);
+      break;
+    case 'kruskal':
+      cells = generateKruskalMaze(width, height, seed);
+      break;
+    case 'wilson':
+      cells = generateWilsonMaze(width, height, seed);
+      break;
+  }
+
+  const start = cornerToPosition(startCorner, width, height);
+  const end = cornerToPosition(endCorner, width, height);
+
+  return {
+    id: `custom-${timestamp}`,
+    date: getTodayString(),
+    difficulty: 'custom',
+    size: { width, height },
+    cells,
+    start,
+    end,
     algorithm,
     seed,
   };

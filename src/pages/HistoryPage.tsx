@@ -8,7 +8,7 @@ import { useGameStore } from '@/store/gameStore';
 
 export const HistoryPage: React.FC = () => {
   const navigate = useNavigate();
-  const { generateNewMaze, setDifficulty, startReplay, maze } = useGameStore();
+  const { generateNewMaze, setDifficulty, setPendingRechallengeRecord } = useGameStore();
   const [records, setRecords] = useState<GameRecord[]>([]);
   const [filterDifficulty, setFilterDifficulty] = useState<Difficulty | 'all'>('all');
 
@@ -24,6 +24,11 @@ export const HistoryPage: React.FC = () => {
   const handleReplay = (record: GameRecord) => {
     setDifficulty(record.difficulty, true);
     generateNewMaze();
+    navigate('/');
+  };
+
+  const handleRechallenge = (record: GameRecord) => {
+    setPendingRechallengeRecord(record);
     navigate('/');
   };
 
@@ -89,6 +94,7 @@ export const HistoryPage: React.FC = () => {
                 key={record.id}
                 record={record}
                 onReplay={handleReplay}
+                onRechallenge={handleRechallenge}
               />
             ))}
           </div>
