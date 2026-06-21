@@ -3,6 +3,7 @@ import { Navigation } from "@/components/Navigation";
 import { GamePage } from "@/pages/GamePage";
 import { LeaderboardPage } from "@/pages/LeaderboardPage";
 import { HistoryPage } from "@/pages/HistoryPage";
+import { AchievementsPage } from "@/pages/AchievementsPage";
 
 export default function App() {
   return (
@@ -12,6 +13,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<GamePage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
+          <Route path="/achievements" element={<AchievementsPage />} />
           <Route path="/history" element={<HistoryPage />} />
         </Routes>
       </div>

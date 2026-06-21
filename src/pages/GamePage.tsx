@@ -7,13 +7,16 @@ import { GameControls } from '@/components/GameControls';
 import { Confetti } from '@/components/Confetti';
 import { StreakBanner } from '@/components/StreakBanner';
 import { CompletionModal } from '@/components/CompletionModal';
-import { GameRecord } from '@/types';
+import { AchievementToast } from '@/components/AchievementToast';
+import { GameRecord, Achievement } from '@/types';
 
 export const GamePage: React.FC = () => {
-  const { maze, generateNewMaze, gameStatus, bestRecord } = useGameStore();
+  const { maze, generateNewMaze, gameStatus, bestRecord, newlyUnlockedAchievements, clearNewlyUnlockedAchievements } = useGameStore();
   const [replayRecord, setReplayRecord] = useState<GameRecord | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
+  const [currentToastAchievement, setCurrentToastAchievement] = useState<Achievement | null>(null);
+  const [toastQueue, setToastQueue] = useState<Achievement[]>([]);
   const mazeCanvasRef = useRef<MazeCanvasRef>(null);
 
   useEffect(() => {
@@ -30,6 +33,25 @@ export const GamePage: React.FC = () => {
       return () => clearTimeout(timer);
     }
   }, [gameStatus]);
+
+  useEffect(() => {
+    if (newlyUnlockedAchievements.length > 0) {
+      setToastQueue(prev => [...prev, ...newlyUnlockedAchievements]);
+      clearNewlyUnlockedAchievements();
+    }
+  }, [newlyUnlockedAchievements, clearNewlyUnlockedAchievements]);
+
+  useEffect(() => {
+    if (!currentToastAchievement && toastQueue.length > 0) {
+      const [next, ...rest] = toastQueue;
+      setCurrentToastAchievement(next);
+      setToastQueue(rest);
+    }
+  }, [currentToastAchievement, toastQueue]);
+
+  const handleToastClose = () => {
+    setCurrentToastAchievement(null);
+  };
 
   const handleReplayComplete = () => {
     setReplayRecord(null);
@@ -68,6 +90,11 @@ export const GamePage: React.FC = () => {
           onClose={() => setShowCompletionModal(false)}
         />
       )}
+
+      <AchievementToast
+        achievement={currentToastAchievement}
+        onClose={handleToastClose}
+      />
     </div>
   );
 };

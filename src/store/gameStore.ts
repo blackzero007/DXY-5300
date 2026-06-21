@@ -1,9 +1,10 @@
 import { create } from 'zustand';
-import { Maze, PathPoint, Difficulty, GameState, GameRecord, CheckInData } from '@/types';
+import { PathPoint, Difficulty, GameState, GameRecord, CheckInData, Achievement } from '@/types';
 import { generateMaze, findShortestPath } from '@/utils/mazeGenerator';
 import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
 import { audioManager } from '@/utils/audioManager';
+import { checkAchievements } from '@/utils/achievementService';
 
 interface GameStore extends GameState {
   undoStack: PathPoint[][];
@@ -12,6 +13,7 @@ interface GameStore extends GameState {
   checkInData: CheckInData;
   soundEnabled: boolean;
   volume: number;
+  newlyUnlockedAchievements: Achievement[];
   setDifficulty: (difficulty: Difficulty) => void;
   generateNewMaze: () => void;
   startDrawing: () => void;
@@ -33,6 +35,8 @@ interface GameStore extends GameState {
   hideHintPath: () => void;
   setSoundEnabled: (enabled: boolean) => void;
   setVolume: (volume: number) => void;
+  clearNewlyUnlockedAchievements: () => void;
+  addNewlyUnlockedAchievement: (achievement: Achievement) => void;
 }
 
 export const useGameStore = create<GameStore>((set, get) => {
@@ -55,6 +59,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     checkInData: getCheckInData(),
     soundEnabled: soundSettings.enabled,
     volume: soundSettings.volume,
+    newlyUnlockedAchievements: [],
 
     setDifficulty: (difficulty) => {
       set({ difficulty });
@@ -158,11 +163,25 @@ export const useGameStore = create<GameStore>((set, get) => {
         audioManager.playVictory();
       }
 
+      const gameAchievements = checkAchievements('game_completion', {
+        record,
+        maze: state.maze!,
+        difficulty: state.difficulty,
+        elapsedTime: totalTime,
+      });
+
+      const checkInAchievements = checkAchievements('check_in', {
+        streak: updatedCheckIn.streak,
+      });
+
+      const allNewAchievements = [...gameAchievements, ...checkInAchievements];
+
       set({
         gameStatus: 'completed',
         elapsedTime: totalTime,
         bestRecord: best,
         checkInData: updatedCheckIn,
+        newlyUnlockedAchievements: allNewAchievements,
       });
     },
 
@@ -262,6 +281,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (get().soundEnabled) {
         audioManager.playClick();
       }
+    },
+
+    clearNewlyUnlockedAchievements: () => {
+      set({ newlyUnlockedAchievements: [] });
+    },
+
+    addNewlyUnlockedAchievement: (achievement: Achievement) => {
+      const state = get();
+      set({
+        newlyUnlockedAchievements: [...state.newlyUnlockedAchievements, achievement],
+      });
     },
   };
 });

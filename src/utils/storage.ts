@@ -1,4 +1,4 @@
-import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData, SoundSettings } from '@/types';
+import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData, SoundSettings, UnlockedAchievement, AchievementId } from '@/types';
 import { getTodayString, isSameDay, isSameWeek, isConsecutiveDay } from './dateUtils';
 
 function safeParse<T>(json: string | null, defaultValue: T): T {
@@ -187,6 +187,33 @@ export function getSoundSettings(): SoundSettings {
 
 export function saveSoundSettings(settings: SoundSettings): void {
   localStorage.setItem(STORAGE_KEYS.SOUND_SETTINGS, JSON.stringify(settings));
+}
+
+export function getUnlockedAchievements(): UnlockedAchievement[] {
+  return safeParse<UnlockedAchievement[]>(
+    localStorage.getItem(STORAGE_KEYS.ACHIEVEMENTS),
+    []
+  );
+}
+
+export function isAchievementUnlocked(id: AchievementId): boolean {
+  const unlocked = getUnlockedAchievements();
+  return unlocked.some(a => a.id === id);
+}
+
+export function unlockAchievement(id: AchievementId): UnlockedAchievement | null {
+  if (isAchievementUnlocked(id)) {
+    return null;
+  }
+
+  const unlocked = getUnlockedAchievements();
+  const newAchievement: UnlockedAchievement = {
+    id,
+    unlockedAt: Date.now(),
+  };
+  unlocked.push(newAchievement);
+  localStorage.setItem(STORAGE_KEYS.ACHIEVEMENTS, JSON.stringify(unlocked));
+  return newAchievement;
 }
 
 export function clearAllData(): void {

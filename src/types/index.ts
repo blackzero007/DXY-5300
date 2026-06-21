@@ -89,6 +89,27 @@ export interface SoundSettings {
   volume: number;
 }
 
+export type AchievementId =
+  | 'first_clear'
+  | 'speed_master'
+  | 'maze_master'
+  | 'perfect_path'
+  | 'streak_7';
+
+export interface Achievement {
+  id: AchievementId;
+  name: string;
+  description: string;
+  icon: string;
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+  category: 'completion' | 'speed' | 'skill' | 'social';
+}
+
+export interface UnlockedAchievement {
+  id: AchievementId;
+  unlockedAt: number;
+}
+
 export const STORAGE_KEYS = {
   GAME_RECORDS: 'maze_game_records',
   LEADERBOARD: 'maze_leaderboard',
@@ -96,4 +117,5 @@ export const STORAGE_KEYS = {
   TODAY_MAZE: 'maze_today',
   CHECK_IN: 'maze_check_in',
   SOUND_SETTINGS: 'maze_sound_settings',
+  ACHIEVEMENTS: 'maze_achievements',
 };
