@@ -127,10 +127,27 @@ export function savePlayerName(name: string): void {
 }
 
 export function getCheckInData(): CheckInData {
-  return safeParse<CheckInData>(
+  const data = safeParse<CheckInData>(
     localStorage.getItem(STORAGE_KEYS.CHECK_IN),
     { lastCheckInDate: '', streak: 0 }
   );
+  const today = getTodayString();
+
+  if (!data.lastCheckInDate) {
+    return data;
+  }
+
+  if (isSameDay(data.lastCheckInDate, today)) {
+    return data;
+  }
+
+  if (isConsecutiveDay(data.lastCheckInDate, today)) {
+    return data;
+  }
+
+  const resetData: CheckInData = { lastCheckInDate: '', streak: 0 };
+  localStorage.setItem(STORAGE_KEYS.CHECK_IN, JSON.stringify(resetData));
+  return resetData;
 }
 
 export function checkInToday(): CheckInData {
