@@ -5,6 +5,14 @@ import { getPlayerName, savePlayerName } from '@/utils/storage';
 import { audioManager } from '@/utils/audioManager';
 import { MazeCanvasRef } from './MazeCanvas';
 import { exportMazeAsImage, copyMazeToClipboard, generateFilename } from '@/utils/exportUtils';
+import { Algorithm } from '@/types';
+
+const algorithmLabels: Record<Algorithm, string> = {
+  prim: 'Prim',
+  dfs: 'DFS',
+  kruskal: 'Kruskal',
+  wilson: 'Wilson',
+};
 
 interface GameControlsProps {
   canvasRef: React.RefObject<MazeCanvasRef>;
@@ -144,7 +152,7 @@ export const GameControls: React.FC<GameControlsProps> = ({ canvasRef }) => {
       {maze && (
         <div className="mb-4 text-xs text-gray-500 font-mono">
           <div>日期: {maze.date}</div>
-          <div>算法: {maze.algorithm === 'prim' ? 'Prim' : 'DFS'}</div>
+          <div>算法: {algorithmLabels[maze.algorithm]}</div>
           <div>种子: {maze.seed.toString(36)}</div>
         </div>
       )}

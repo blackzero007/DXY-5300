@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Algorithm, CornerPosition, CustomMazeConfig } from '@/types';
-import { Wrench, ArrowUpRight, ArrowDownRight, ArrowUpLeft, ArrowDownLeft, Shuffle, TreeDeciduous } from 'lucide-react';
+import { Wrench, ArrowUpRight, ArrowDownRight, ArrowUpLeft, ArrowDownLeft, Shuffle, TreeDeciduous, GitBranch, Waypoints } from 'lucide-react';
 import { audioManager } from '@/utils/audioManager';
 
 interface CustomMazeFormProps {
@@ -18,6 +18,8 @@ const cornerOptions: { value: CornerPosition; label: string; icon: React.ReactNo
 const algorithmOptions: { value: Algorithm; label: string; icon: React.ReactNode; desc: string }[] = [
   { value: 'prim', label: 'Prim算法', icon: <TreeDeciduous className="w-4 h-4" />, desc: '最短路径更均匀' },
   { value: 'dfs', label: 'DFS算法', icon: <Shuffle className="w-4 h-4" />, desc: '分支更长更曲折' },
+  { value: 'kruskal', label: 'Kruskal算法', icon: <GitBranch className="w-4 h-4" />, desc: '完全随机迷宫' },
+  { value: 'wilson', label: 'Wilson算法', icon: <Waypoints className="w-4 h-4" />, desc: '均匀无偏生成' },
 ];
 
 export const CustomMazeForm: React.FC<CustomMazeFormProps> = ({ onCancel }) => {

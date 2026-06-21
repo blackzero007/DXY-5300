@@ -1,6 +1,6 @@
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'custom';
 
-export type Algorithm = 'prim' | 'dfs';
+export type Algorithm = 'prim' | 'dfs' | 'kruskal' | 'wilson';
 
 export type CornerPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
@@ -102,6 +102,7 @@ export interface GameState {
   elapsedTime: number;
   startTime: number | null;
   difficulty: Difficulty;
+  algorithm: Algorithm;
   bestRecord: GameRecord | null;
   gameMode: GameMode;
   player1: PlayerState;

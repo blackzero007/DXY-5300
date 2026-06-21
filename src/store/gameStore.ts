@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { PathPoint, Difficulty, GameState, GameRecord, CheckInData, Achievement, PlayerState, GameMode, CustomMazeConfig } from '@/types';
+import { PathPoint, Difficulty, Algorithm, GameState, GameRecord, CheckInData, Achievement, PlayerState, GameMode, CustomMazeConfig } from '@/types';
 import { generateMaze, findShortestPath, canMoveBetween, generateCustomMaze } from '@/utils/mazeGenerator';
 import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings, saveCustomMazeRecord } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
@@ -23,6 +23,7 @@ interface GameStore extends GameState {
   volume: number;
   newlyUnlockedAchievements: Achievement[];
   setDifficulty: (difficulty: Difficulty) => void;
+  setAlgorithm: (algorithm: Algorithm) => void;
   generateNewMaze: () => void;
   generateNewCustomMaze: (config: CustomMazeConfig) => void;
   setGamePlayMode: (mode: 'standard' | 'custom') => void;
@@ -74,6 +75,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     elapsedTime: 0,
     startTime: null,
     difficulty: 'medium',
+    algorithm: 'prim',
     bestRecord: null,
     checkInData: getCheckInData(),
     soundEnabled: soundSettings.enabled,
@@ -90,7 +92,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({ difficulty });
       const state = get();
       if (state.maze) {
-        const newMaze = generateMaze(difficulty);
+        const newMaze = generateMaze(difficulty, state.algorithm);
+        const best = getBestRecord(newMaze.id);
+        set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [], hintPath: [] });
+      }
+    },
+
+    setAlgorithm: (algorithm) => {
+      set({ algorithm });
+      const state = get();
+      if (state.maze && state.gamePlayMode === 'standard') {
+        const newMaze = generateMaze(state.difficulty, algorithm);
         const best = getBestRecord(newMaze.id);
         set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [], hintPath: [] });
       }
@@ -98,7 +110,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     generateNewMaze: () => {
       const state = get();
-      const maze = generateMaze(state.difficulty);
+      const maze = generateMaze(state.difficulty, state.algorithm);
       const best = getBestRecord(maze.id);
       set({ maze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [] });
     },

@@ -132,6 +132,143 @@ export function generateDFSMaze(width: number, height: number, seed: number): Ce
   return cells;
 }
 
+class UnionFind {
+  private parent: number[];
+  private rank: number[];
+
+  constructor(size: number) {
+    this.parent = new Array(size);
+    this.rank = new Array(size).fill(0);
+    for (let i = 0; i < size; i++) {
+      this.parent[i] = i;
+    }
+  }
+
+  find(x: number): number {
+    if (this.parent[x] !== x) {
+      this.parent[x] = this.find(this.parent[x]);
+    }
+    return this.parent[x];
+  }
+
+  union(x: number, y: number): boolean {
+    const rootX = this.find(x);
+    const rootY = this.find(y);
+
+    if (rootX === rootY) return false;
+
+    if (this.rank[rootX] < this.rank[rootY]) {
+      this.parent[rootX] = rootY;
+    } else if (this.rank[rootX] > this.rank[rootY]) {
+      this.parent[rootY] = rootX;
+    } else {
+      this.parent[rootY] = rootX;
+      this.rank[rootX]++;
+    }
+    return true;
+  }
+}
+
+export function generateKruskalMaze(width: number, height: number, seed: number): Cell[][] {
+  const random = new SeededRandom(seed);
+  const cells = createGrid(width, height);
+
+  interface Wall {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    direction: string;
+  }
+
+  const walls: Wall[] = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (x < width - 1) {
+        walls.push({ x1: x, y1: y, x2: x + 1, y2: y, direction: 'right' });
+      }
+      if (y < height - 1) {
+        walls.push({ x1: x, y1: y, x2: x, y2: y + 1, direction: 'bottom' });
+      }
+    }
+  }
+
+  const shuffledWalls = random.shuffle(walls);
+  const uf = new UnionFind(width * height);
+  const cellIndex = (x: number, y: number) => y * width + x;
+
+  for (const wall of shuffledWalls) {
+    const idx1 = cellIndex(wall.x1, wall.y1);
+    const idx2 = cellIndex(wall.x2, wall.y2);
+
+    if (uf.union(idx1, idx2)) {
+      removeWall(cells[wall.y1][wall.x1], cells[wall.y2][wall.x2], wall.direction);
+    }
+  }
+
+  return cells;
+}
+
+export function generateWilsonMaze(width: number, height: number, seed: number): Cell[][] {
+  const random = new SeededRandom(seed);
+  const cells = createGrid(width, height);
+
+  const inMaze: boolean[][] = [];
+  for (let y = 0; y < height; y++) {
+    inMaze.push(new Array(width).fill(false));
+  }
+
+  const startX = random.nextInt(0, width - 1);
+  const startY = random.nextInt(0, height - 1);
+  inMaze[startY][startX] = true;
+
+  const unvisitedCells: { x: number; y: number }[] = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!inMaze[y][x]) {
+        unvisitedCells.push({ x, y });
+      }
+    }
+  }
+
+  const shuffledUnvisited = random.shuffle(unvisitedCells);
+
+  for (const startCell of shuffledUnvisited) {
+    if (inMaze[startCell.y][startCell.x]) continue;
+
+    const path: { x: number; y: number; direction: string }[] = [];
+    let currentX = startCell.x;
+    let currentY = startCell.y;
+
+    while (!inMaze[currentY][currentX]) {
+      const neighbors = getNeighbors(cells, currentX, currentY);
+      const randomNeighbor = neighbors[random.nextInt(0, neighbors.length - 1)];
+
+      const pathIndex = path.findIndex((p) => p.x === currentX && p.y === currentY);
+      if (pathIndex !== -1) {
+        path.splice(pathIndex, path.length - pathIndex);
+      }
+
+      path.push({ x: currentX, y: currentY, direction: randomNeighbor.direction });
+      currentX = randomNeighbor.cell.x;
+      currentY = randomNeighbor.cell.y;
+    }
+
+    for (let i = 0; i < path.length; i++) {
+      const step = path[i];
+      inMaze[step.y][step.x] = true;
+      const next = i < path.length - 1 ? path[i + 1] : { x: currentX, y: currentY };
+      const neighbors = getNeighbors(cells, step.x, step.y);
+      const neighbor = neighbors.find((n) => n.cell.x === next.x && n.cell.y === next.y);
+      if (neighbor) {
+        removeWall(cells[step.y][step.x], cells[neighbor.cell.y][neighbor.cell.x], neighbor.direction);
+      }
+    }
+  }
+
+  return cells;
+}
+
 export function cornerToPosition(corner: CornerPosition, width: number, height: number): { x: number; y: number } {
   switch (corner) {
     case 'top-left':
@@ -150,9 +287,21 @@ export function generateCustomMaze(config: CustomMazeConfig): Maze {
   const seed = Date.now() + Math.floor(Math.random() * 1000000);
   const timestamp = Date.now();
 
-  const cells = algorithm === 'prim'
-    ? generatePrimMaze(width, height, seed)
-    : generateDFSMaze(width, height, seed);
+  let cells: Cell[][];
+  switch (algorithm) {
+    case 'prim':
+      cells = generatePrimMaze(width, height, seed);
+      break;
+    case 'dfs':
+      cells = generateDFSMaze(width, height, seed);
+      break;
+    case 'kruskal':
+      cells = generateKruskalMaze(width, height, seed);
+      break;
+    case 'wilson':
+      cells = generateWilsonMaze(width, height, seed);
+      break;
+  }
 
   const start = cornerToPosition(startCorner, width, height);
   const end = cornerToPosition(endCorner, width, height);
@@ -194,12 +343,24 @@ export function generateMaze(difficulty: Difficulty, algorithm: Algorithm = 'pri
       break;
   }
 
-  const cells = algorithm === 'prim'
-    ? generatePrimMaze(width, height, seed)
-    : generateDFSMaze(width, height, seed);
+  let cells: Cell[][];
+  switch (algorithm) {
+    case 'prim':
+      cells = generatePrimMaze(width, height, seed);
+      break;
+    case 'dfs':
+      cells = generateDFSMaze(width, height, seed);
+      break;
+    case 'kruskal':
+      cells = generateKruskalMaze(width, height, seed);
+      break;
+    case 'wilson':
+      cells = generateWilsonMaze(width, height, seed);
+      break;
+  }
 
   return {
-    id: `${date}-${difficulty}`,
+    id: `${date}-${difficulty}-${algorithm}`,
     date,
     difficulty,
     size: { width, height },

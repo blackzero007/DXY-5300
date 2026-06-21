@@ -3,6 +3,7 @@ import { useGameStore } from '@/store/gameStore';
 import { MazeCanvas, MazeCanvasRef } from '@/components/MazeCanvas';
 import { Timer } from '@/components/Timer';
 import { DifficultySelector } from '@/components/DifficultySelector';
+import { AlgorithmSelector } from '@/components/AlgorithmSelector';
 import { CustomMazeForm } from '@/components/CustomMazeForm';
 import { GameControls } from '@/components/GameControls';
 import { ThemeSelector } from '@/components/ThemeSelector';
@@ -87,7 +88,10 @@ export const GamePage: React.FC = () => {
         {showCustomForm || gamePlayMode === 'custom' ? (
           <CustomMazeForm onCancel={handleCustomFormCancel} />
         ) : (
-          <DifficultySelector onSelectCustom={handleSelectCustom} />
+          <>
+            <DifficultySelector onSelectCustom={handleSelectCustom} />
+            <AlgorithmSelector />
+          </>
         )}
         <ThemeSelector />
         <BattleModeSelector />
