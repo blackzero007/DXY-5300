@@ -1,13 +1,14 @@
 import { create } from 'zustand';
-import { Maze, PathPoint, Difficulty, GameState, GameRecord } from '@/types';
+import { Maze, PathPoint, Difficulty, GameState, GameRecord, CheckInData } from '@/types';
 import { generateMaze, findShortestPath } from '@/utils/mazeGenerator';
-import { getPlayerName, saveGameRecord, getBestRecord } from '@/utils/storage';
+import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
 
 interface GameStore extends GameState {
   undoStack: PathPoint[][];
   redoStack: PathPoint[][];
   hintPath: { x: number; y: number }[];
+  checkInData: CheckInData;
   setDifficulty: (difficulty: Difficulty) => void;
   generateNewMaze: () => void;
   startDrawing: () => void;
@@ -41,6 +42,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   startTime: null,
   difficulty: 'medium',
   bestRecord: null,
+  checkInData: getCheckInData(),
 
   setDifficulty: (difficulty) => {
     set({ difficulty });
@@ -134,11 +136,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     saveGameRecord(record);
     const best = getBestRecord(state.maze!.id);
+    const updatedCheckIn = checkInToday();
 
     set({
       gameStatus: 'completed',
       elapsedTime: totalTime,
       bestRecord: best,
+      checkInData: updatedCheckIn,
     });
   },
 

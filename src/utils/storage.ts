@@ -1,5 +1,5 @@
-import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS } from '@/types';
-import { getTodayString, isSameDay, isSameWeek } from './dateUtils';
+import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData } from '@/types';
+import { getTodayString, isSameDay, isSameWeek, isConsecutiveDay } from './dateUtils';
 
 function safeParse<T>(json: string | null, defaultValue: T): T {
   if (!json) return defaultValue;
@@ -124,6 +124,41 @@ export function getPlayerName(): string {
 
 export function savePlayerName(name: string): void {
   localStorage.setItem(STORAGE_KEYS.PLAYER_NAME, name);
+}
+
+export function getCheckInData(): CheckInData {
+  return safeParse<CheckInData>(
+    localStorage.getItem(STORAGE_KEYS.CHECK_IN),
+    { lastCheckInDate: '', streak: 0 }
+  );
+}
+
+export function checkInToday(): CheckInData {
+  const data = getCheckInData();
+  const today = getTodayString();
+
+  if (isSameDay(data.lastCheckInDate, today)) {
+    return data;
+  }
+
+  let newStreak: number;
+  if (data.lastCheckInDate && isConsecutiveDay(data.lastCheckInDate, today)) {
+    newStreak = data.streak + 1;
+  } else {
+    newStreak = 1;
+  }
+
+  const newData: CheckInData = {
+    lastCheckInDate: today,
+    streak: newStreak,
+  };
+  localStorage.setItem(STORAGE_KEYS.CHECK_IN, JSON.stringify(newData));
+  return newData;
+}
+
+export function isCheckedInToday(): boolean {
+  const data = getCheckInData();
+  return isSameDay(data.lastCheckInDate, getTodayString());
 }
 
 export function clearAllData(): void {

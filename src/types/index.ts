@@ -79,9 +79,15 @@ export const DIFFICULTY_CONFIG: Record<Difficulty, { width: number; height: numb
   hard: { width: 30, height: 30, label: '困难' },
 };
 
+export interface CheckInData {
+  lastCheckInDate: string;
+  streak: number;
+}
+
 export const STORAGE_KEYS = {
   GAME_RECORDS: 'maze_game_records',
   LEADERBOARD: 'maze_leaderboard',
   PLAYER_NAME: 'maze_player_name',
   TODAY_MAZE: 'maze_today',
+  CHECK_IN: 'maze_check_in',
 };

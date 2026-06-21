@@ -27,6 +27,20 @@ export function isSameWeek(dateStr1: string, dateStr2: string): boolean {
   return getWeekStart(d1) === getWeekStart(d2);
 }
 
+export function getDateStringOffset(dateStr: string, offsetDays: number): string {
+  const d = new Date(dateStr);
+  d.setDate(d.getDate() + offsetDays);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function isConsecutiveDay(prevDate: string, currentDate: string): boolean {
+  const expectedNext = getDateStringOffset(prevDate, 1);
+  return currentDate === expectedNext;
+}
+
 export function formatTime(ms: number): string {
   const minutes = Math.floor(ms / 60000);
   const seconds = Math.floor((ms % 60000) / 1000);

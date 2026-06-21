@@ -5,6 +5,7 @@ import { Timer } from '@/components/Timer';
 import { DifficultySelector } from '@/components/DifficultySelector';
 import { GameControls } from '@/components/GameControls';
 import { Confetti } from '@/components/Confetti';
+import { StreakBanner } from '@/components/StreakBanner';
 import { GameRecord } from '@/types';
 
 export const GamePage: React.FC = () => {
@@ -37,6 +38,7 @@ export const GamePage: React.FC = () => {
       <Confetti active={showConfetti} count={100} />
 
       <div className="w-full lg:w-64 p-4 flex flex-col gap-4 order-2 lg:order-1">
+        <StreakBanner />
         <Timer />
         <DifficultySelector />
       </div>
