@@ -1,4 +1,4 @@
-import { useRef, useCallback } from 'react';
+import { useRef, useCallback, useEffect } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { canMoveBetween } from '@/utils/mazeGenerator';
 
@@ -12,6 +12,7 @@ export function useBattlePathDrawing(canvasRef: React.RefObject<HTMLCanvasElemen
     battleStopDrawing,
     battleAddPathPoint,
     battleTruncatePath,
+    togglePause,
   } = useGameStore();
 
   const cellSizeRef = useRef<number>(0);
@@ -45,7 +46,7 @@ export function useBattlePathDrawing(canvasRef: React.RefObject<HTMLCanvasElemen
   }, [maze]);
 
   const handleStart = useCallback((clientX: number, clientY: number, player: 1 | 2) => {
-    if (!maze || gameStatus === 'completed') return;
+    if (!maze || gameStatus === 'completed' || gameStatus === 'paused') return;
 
     const cell = getCellFromPosition(clientX, clientY);
     if (!cell) return;
@@ -154,6 +155,28 @@ export function useBattlePathDrawing(canvasRef: React.RefObject<HTMLCanvasElemen
     touchPlayerMapRef.current.clear();
     nextPlayerRef.current = 1;
   }, []);
+
+  useEffect(() => {
+    const isEditableElement = (target: EventTarget | null): boolean => {
+      if (!target || !(target instanceof HTMLElement)) return false;
+      const tagName = target.tagName.toLowerCase();
+      if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') {
+        return true;
+      }
+      return target.isContentEditable;
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isEditableElement(e.target)) return;
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        togglePause();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [togglePause]);
 
   return {
     handleMouseDown,

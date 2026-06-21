@@ -98,7 +98,7 @@ export function useKeyboardNavigation() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (gameStatus === 'completed' || gameStatus === 'replaying') return;
+      if (gameStatus === 'completed' || gameStatus === 'replaying' || gameStatus === 'paused') return;
       if (isEditableElement(e.target)) return;
 
       if (e.key === 'Shift') {

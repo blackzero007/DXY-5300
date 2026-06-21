@@ -7,11 +7,11 @@ import { BattleResultModal } from '@/components/BattleResultModal';
 import { DifficultySelector } from '@/components/DifficultySelector';
 import { ThemeSelector } from '@/components/ThemeSelector';
 import { Confetti } from '@/components/Confetti';
-import { RotateCcw, ArrowLeft, Keyboard } from 'lucide-react';
+import { RotateCcw, ArrowLeft, Keyboard, Pause, Play } from 'lucide-react';
 
 export const BattlePage: React.FC = () => {
   const navigate = useNavigate();
-  const { maze, generateNewMaze, gameStatus, player1, player2, winner, resetBattleGame, setGameMode } = useGameStore();
+  const { maze, generateNewMaze, gameStatus, player1, player2, winner, resetBattleGame, setGameMode, togglePause } = useGameStore();
   const [showConfetti, setShowConfetti] = useState(false);
   const [showResultModal, setShowResultModal] = useState(false);
   const mazeCanvasRef = useRef<BattleMazeCanvasRef>(null);
@@ -58,6 +58,19 @@ export const BattlePage: React.FC = () => {
         <BattleTimer />
         <DifficultySelector />
         <ThemeSelector />
+
+        {(gameStatus === 'playing' || gameStatus === 'idle' || gameStatus === 'paused') && (
+          <button
+            onClick={togglePause}
+            className={`flex items-center justify-center gap-2 w-full ${gameStatus === 'paused' ? 'btn-neon-green' : 'btn-neon-purple'}`}
+          >
+            {gameStatus === 'paused' ? (
+              <><Play className="w-4 h-4" /><span>继续游戏</span></>
+            ) : (
+              <><Pause className="w-4 h-4" /><span>暂停游戏</span></>
+            )}
+          </button>
+        )}
 
         <button
           onClick={handleRematch}
@@ -122,8 +135,12 @@ export const BattlePage: React.FC = () => {
             </div>
 
             <div className="pt-2 border-t border-white/10">
-              <div className="text-xs text-gray-500">
+              <div className="text-xs text-gray-500 mb-2">
                 💡 触摸设备支持多点触控，两人同时用手指绘制路径
+              </div>
+              <div className="text-xs text-gray-400 flex items-center gap-2">
+                <kbd className="px-2 py-0.5 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">Space</kbd>
+                <span className="text-gray-500">暂停/继续游戏</span>
               </div>
             </div>
           </div>

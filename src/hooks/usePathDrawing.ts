@@ -1,7 +1,6 @@
 import { useRef, useCallback, useEffect } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { canMoveBetween } from '@/utils/mazeGenerator';
-import { PathPoint } from '@/types';
 
 export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
   const {
@@ -17,6 +16,7 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
     gameStatus,
     showHintPath,
     hintPath,
+    togglePause,
   } = useGameStore();
 
   const cellSizeRef = useRef<number>(0);
@@ -44,7 +44,7 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
   }, [maze]);
 
   const handleStart = useCallback((clientX: number, clientY: number) => {
-    if (!maze || gameStatus === 'completed' || gameStatus === 'replaying') return;
+    if (!maze || gameStatus === 'completed' || gameStatus === 'replaying' || gameStatus === 'paused') return;
 
     const cell = getCellFromPosition(clientX, clientY);
     if (!cell) return;
@@ -64,7 +64,7 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
   }, [maze, currentPath, getCellFromPosition, startDrawing, addPathPoint, gameStatus]);
 
   const handleMove = useCallback((clientX: number, clientY: number) => {
-    if (!isDrawing || !maze) return;
+    if (!isDrawing || !maze || gameStatus === 'paused') return;
 
     const cell = getCellFromPosition(clientX, clientY);
     if (!cell) return;
@@ -84,7 +84,7 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
       const timestamp = Date.now() - (useGameStore.getState().startTime || Date.now());
       addPathPoint({ x: cell.x, y: cell.y, timestamp });
     }
-  }, [isDrawing, maze, currentPath, getCellFromPosition, isValidMove, addPathPoint]);
+  }, [isDrawing, maze, currentPath, getCellFromPosition, isValidMove, addPathPoint, gameStatus, truncatePath]);
 
   const handleEnd = useCallback(() => {
     stopDrawing();
@@ -143,7 +143,10 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isEditableElement(e.target)) return;
 
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        togglePause();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
         e.preventDefault();
         undo();
       } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
@@ -166,7 +169,7 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
       window.removeEventListener('touchend', handleGlobalTouchEnd);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [handleEnd, undo, redo, showHintPath, hintPath.length]);
+  }, [handleEnd, undo, redo, showHintPath, hintPath.length, togglePause]);
 
   return {
     handleMouseDown,

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { RotateCcw, Play, Eye, Edit3, User, Undo2, Redo2, Lightbulb, Volume2, VolumeX, Download, Copy, Check, Keyboard, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Flame } from 'lucide-react';
+import { RotateCcw, Play, Pause, Eye, Edit3, User, Undo2, Redo2, Lightbulb, Volume2, VolumeX, Download, Copy, Check, Keyboard, Flame } from 'lucide-react';
 import { getPlayerName, savePlayerName } from '@/utils/storage';
 import { audioManager } from '@/utils/audioManager';
 import { MazeCanvasRef } from './MazeCanvas';
@@ -39,6 +39,7 @@ export const GameControls: React.FC<GameControlsProps> = ({ canvasRef }) => {
     elapsedTime,
     heatmapEnabled,
     toggleHeatmap,
+    togglePause,
   } = useGameStore();
 
   const playClick = () => {
@@ -160,6 +161,23 @@ export const GameControls: React.FC<GameControlsProps> = ({ canvasRef }) => {
       )}
 
       <div className="flex flex-col gap-2">
+        {(gameStatus === 'playing' || gameStatus === 'idle' || gameStatus === 'paused') && (
+          <button
+            onClick={() => {
+              playClick();
+              togglePause();
+            }}
+            className={`flex items-center justify-center gap-2 w-full ${gameStatus === 'paused' ? 'btn-neon-green' : 'btn-neon-cyan'}`}
+            title="暂停/继续 (空格)"
+          >
+            {gameStatus === 'paused' ? (
+              <><Play className="w-4 h-4" /><span>继续游戏</span></>
+            ) : (
+              <><Pause className="w-4 h-4" /><span>暂停游戏</span></>
+            )}
+          </button>
+        )}
+
         {gameStatus === 'playing' && (
           <div className="flex gap-2">
             <button
@@ -324,6 +342,10 @@ export const GameControls: React.FC<GameControlsProps> = ({ canvasRef }) => {
                 </div>
               </div>
               <span className="text-gray-500">移动</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">Space</kbd>
+              <span className="text-gray-500">暂停/继续</span>
             </div>
             <div className="flex items-center justify-between">
               <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">Shift</kbd>

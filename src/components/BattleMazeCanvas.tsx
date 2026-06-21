@@ -5,6 +5,7 @@ import { useBattleKeyboard } from '@/hooks/useBattleKeyboard';
 import { useBattleTimer } from '@/hooks/useBattleTimer';
 import { useTheme } from '@/hooks/useTheme';
 import { PathPoint, PlayerState } from '@/types';
+import { Pause, Play } from 'lucide-react';
 
 export interface BattleMazeCanvasRef {
   getCanvas: () => HTMLCanvasElement | null;
@@ -35,7 +36,7 @@ export const BattleMazeCanvas = forwardRef<BattleMazeCanvasRef, BattleMazeCanvas
   }));
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const { maze, gameStatus } = useGameStore();
+  const { maze, gameStatus, togglePause } = useGameStore();
   const {
     handleMouseDown,
     handleMouseMove,
@@ -295,6 +296,23 @@ export const BattleMazeCanvas = forwardRef<BattleMazeCanvasRef, BattleMazeCanvas
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       />
+
+      {gameStatus === 'paused' && (
+        <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-dark-900/95 backdrop-blur-md z-10">
+          <div className="text-center">
+            <Pause className="w-16 h-16 text-neon-purple mx-auto mb-4 animate-pulse" />
+            <div className="text-3xl font-display neon-text-purple mb-2">游戏暂停</div>
+            <div className="text-sm text-gray-400 font-mono mb-6">按空格键或点击按钮继续</div>
+            <button
+              onClick={togglePause}
+              className="btn-neon-purple flex items-center justify-center gap-2 px-8 py-3 mx-auto"
+            >
+              <Play className="w-5 h-5" />
+              <span>继续游戏</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="absolute top-2 left-2 flex items-center gap-2">
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-dark-900/70 backdrop-blur-sm border border-cyan-400/30">

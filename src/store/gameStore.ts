@@ -24,6 +24,7 @@ interface GameStore extends GameState {
   newlyUnlockedAchievements: Achievement[];
   heatmapEnabled: boolean;
   heatmapData: HeatmapCell[];
+  previousStatus: 'idle' | 'playing' | 'completed' | 'replaying' | 'paused' | null;
   setDifficulty: (difficulty: Difficulty) => void;
   setAlgorithm: (algorithm: Algorithm) => void;
   generateNewMaze: () => void;
@@ -40,6 +41,9 @@ interface GameStore extends GameState {
   setElapsedTime: (time: number) => void;
   startReplay: () => void;
   stopReplay: () => void;
+  pauseGame: () => void;
+  resumeGame: () => void;
+  togglePause: () => void;
   undo: () => void;
   redo: () => void;
   canUndo: () => boolean;
@@ -93,6 +97,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     gamePlayMode: 'standard',
     heatmapEnabled: false,
     heatmapData: getHeatmapData(),
+    previousStatus: null,
 
     setDifficulty: (difficulty) => {
       set({ difficulty });
@@ -100,7 +105,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (state.maze) {
         const newMaze = generateMaze(difficulty, state.algorithm);
         const best = getBestRecord(newMaze.id);
-        set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [], hintPath: [] });
+        set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [], hintPath: [], previousStatus: null });
       }
     },
 
@@ -110,7 +115,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (state.maze && state.gamePlayMode === 'standard') {
         const newMaze = generateMaze(state.difficulty, algorithm);
         const best = getBestRecord(newMaze.id);
-        set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [], hintPath: [] });
+        set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [], hintPath: [], previousStatus: null });
       }
     },
 
@@ -118,7 +123,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const state = get();
       const maze = generateMaze(state.difficulty, state.algorithm);
       const best = getBestRecord(maze.id);
-      set({ maze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [] });
+      set({ maze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [], previousStatus: null });
     },
 
     generateNewCustomMaze: (config) => {
@@ -137,6 +142,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         hintPath: [],
         difficulty: 'custom',
         gamePlayMode: 'custom',
+        previousStatus: null,
       });
     },
 
@@ -146,7 +152,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         set({ difficulty: 'medium', customMazeConfig: null });
         const newMaze = generateMaze('medium');
         const best = getBestRecord(newMaze.id);
-        set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [], gamePlayMode: mode });
+        set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [], gamePlayMode: mode, previousStatus: null });
       } else {
         set({ gamePlayMode: mode });
       }
@@ -154,6 +160,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     startDrawing: () => {
       const state = get();
+      if (state.gameStatus === 'paused') return;
       if (state.gameStatus === 'idle') {
         set({ gameStatus: 'playing', startTime: Date.now() });
       }
@@ -206,11 +213,11 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     clearPath: () => {
-      set({ currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [] });
+      set({ currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [], previousStatus: null });
     },
 
     startGame: () => {
-      set({ gameStatus: 'playing', startTime: Date.now(), currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
+      set({ gameStatus: 'playing', startTime: Date.now(), currentPath: [], undoStack: [], redoStack: [], hintPath: [], previousStatus: null });
     },
 
     completeGame: () => {
@@ -270,6 +277,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         checkInData: updatedCheckIn,
         newlyUnlockedAchievements: allNewAchievements,
         heatmapData: getHeatmapData(),
+        previousStatus: null,
       });
     },
 
@@ -283,6 +291,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         undoStack: [],
         redoStack: [],
         hintPath: [],
+        previousStatus: null,
       });
     },
 
@@ -296,6 +305,40 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     stopReplay: () => {
       set({ gameStatus: 'idle', currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
+    },
+
+    pauseGame: () => {
+      const state = get();
+      if (state.gameStatus !== 'playing' && state.gameStatus !== 'idle') return;
+      set({
+        previousStatus: state.gameStatus,
+        gameStatus: 'paused',
+        isDrawing: false,
+        player1: { ...state.player1, isDrawing: false },
+        player2: { ...state.player2, isDrawing: false },
+      });
+    },
+
+    resumeGame: () => {
+      const state = get();
+      if (state.gameStatus !== 'paused') return;
+      const pausedElapsed = state.gameMode === 'battle'
+        ? Math.max(state.player1.elapsedTime, state.player2.elapsedTime)
+        : state.elapsedTime;
+      set({
+        gameStatus: state.previousStatus || 'idle',
+        previousStatus: null,
+        startTime: Date.now() - pausedElapsed,
+      });
+    },
+
+    togglePause: () => {
+      const state = get();
+      if (state.gameStatus === 'paused') {
+        get().resumeGame();
+      } else if (state.gameStatus === 'playing' || state.gameStatus === 'idle') {
+        get().pauseGame();
+      }
     },
 
     undo: () => {
@@ -384,7 +427,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     moveByDirection: (direction) => {
       const state = get();
-      if (!state.maze || state.gameStatus === 'completed' || state.gameStatus === 'replaying') return;
+      if (!state.maze || state.gameStatus === 'completed' || state.gameStatus === 'replaying' || state.gameStatus === 'paused') return;
 
       const { maze, currentPath, gameStatus } = state;
       const directionDelta: Record<string, { dx: number; dy: number }> = {
@@ -443,12 +486,13 @@ export const useGameStore = create<GameStore>((set, get) => {
         player1: initialPlayerState(),
         player2: initialPlayerState(),
         winner: null,
+        previousStatus: null,
       });
     },
 
     battleStartDrawing: (player) => {
       const state = get();
-      if (state.gameStatus === 'completed') return;
+      if (state.gameStatus === 'completed' || state.gameStatus === 'paused') return;
       if (state.gameStatus === 'idle') {
         set({ gameStatus: 'playing', startTime: Date.now() });
       }
@@ -530,7 +574,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
 
       if (!otherPlayer.finished) {
-        set({ winner: player, gameStatus: 'completed' });
+        set({ winner: player, gameStatus: 'completed', previousStatus: null });
       }
 
       if (state.soundEnabled) {
@@ -560,6 +604,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         player1: initialPlayerState(),
         player2: initialPlayerState(),
         winner: null,
+        previousStatus: null,
       });
     },
 

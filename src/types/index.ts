@@ -98,7 +98,7 @@ export interface GameState {
   maze: Maze | null;
   currentPath: PathPoint[];
   isDrawing: boolean;
-  gameStatus: 'idle' | 'playing' | 'completed' | 'replaying';
+  gameStatus: 'idle' | 'playing' | 'completed' | 'replaying' | 'paused';
   elapsedTime: number;
   startTime: number | null;
   difficulty: Difficulty;

@@ -43,7 +43,7 @@ export function useBattleKeyboard() {
 
   const movePlayer = useCallback((player: 1 | 2, direction: 'up' | 'down' | 'left' | 'right') => {
     const state = useGameStore.getState();
-    if (!state.maze || state.gameStatus === 'completed') return;
+    if (!state.maze || state.gameStatus === 'completed' || state.gameStatus === 'paused') return;
 
     const ps = player === 1 ? state.player1 : state.player2;
     if (ps.finished) return;
@@ -135,7 +135,7 @@ export function useBattleKeyboard() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (gameStatus === 'completed') return;
+      if (gameStatus === 'completed' || gameStatus === 'paused') return;
       if (isEditableElement(e.target)) return;
 
       const p1Dir = getP1Direction(e.key);
