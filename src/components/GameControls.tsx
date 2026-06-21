@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { RotateCcw, Play, Pause, Eye, Edit3, User, Undo2, Redo2, Lightbulb } from 'lucide-react';
+import { RotateCcw, Play, Pause, Eye, Edit3, User, Undo2, Redo2, Lightbulb, Volume2, VolumeX } from 'lucide-react';
 import { getPlayerName, savePlayerName } from '@/utils/storage';
+import { audioManager } from '@/utils/audioManager';
 
 export const GameControls: React.FC = () => {
   const {
@@ -16,13 +17,24 @@ export const GameControls: React.FC = () => {
     canRedo,
     showHintPath,
     hintPath,
+    soundEnabled,
+    volume,
+    setSoundEnabled,
+    setVolume,
   } = useGameStore();
+
+  const playClick = () => {
+    if (soundEnabled) {
+      audioManager.playClick();
+    }
+  };
 
   const [playerName, setPlayerName] = useState(getPlayerName());
   const [isEditingName, setIsEditingName] = useState(false);
   const [tempName, setTempName] = useState(playerName);
 
   const handleSaveName = () => {
+    playClick();
     if (tempName.trim()) {
       savePlayerName(tempName.trim());
       setPlayerName(tempName.trim());
@@ -31,6 +43,7 @@ export const GameControls: React.FC = () => {
   };
 
   const handleReplay = () => {
+    playClick();
     if (bestRecord) {
       startReplay();
     }
@@ -66,6 +79,7 @@ export const GameControls: React.FC = () => {
             </div>
             <button
               onClick={() => {
+                playClick();
                 setTempName(playerName);
                 setIsEditingName(true);
               }}
@@ -89,7 +103,10 @@ export const GameControls: React.FC = () => {
         {gameStatus === 'playing' && (
           <div className="flex gap-2">
             <button
-              onClick={undo}
+              onClick={() => {
+                playClick();
+                undo();
+              }}
               disabled={!canUndo()}
               className="btn-neon-cyan flex items-center justify-center gap-1 flex-1 disabled:opacity-40 disabled:cursor-not-allowed"
               title="撤销 (Ctrl+Z)"
@@ -98,7 +115,10 @@ export const GameControls: React.FC = () => {
               <span className="text-sm">撤销</span>
             </button>
             <button
-              onClick={redo}
+              onClick={() => {
+                playClick();
+                redo();
+              }}
               disabled={!canRedo()}
               className="btn-neon-purple flex items-center justify-center gap-1 flex-1 disabled:opacity-40 disabled:cursor-not-allowed"
               title="重做 (Ctrl+Y / Ctrl+Shift+Z)"
@@ -111,7 +131,10 @@ export const GameControls: React.FC = () => {
 
         {gameStatus === 'playing' && (
           <button
-            onClick={showHintPath}
+            onClick={() => {
+              playClick();
+              showHintPath();
+            }}
             disabled={hintPath.length > 0}
             className="btn-neon-yellow flex items-center justify-center gap-2 w-full disabled:opacity-40 disabled:cursor-not-allowed"
             title="提示/求解 (Ctrl+H)"
@@ -122,7 +145,10 @@ export const GameControls: React.FC = () => {
         )}
 
         <button
-          onClick={resetGame}
+          onClick={() => {
+            playClick();
+            resetGame();
+          }}
           className="btn-neon-cyan flex items-center justify-center gap-2 w-full"
         >
           <RotateCcw className="w-4 h-4" />
@@ -152,6 +178,51 @@ export const GameControls: React.FC = () => {
             从起点开始绘制路径
           </div>
         )}
+
+        <div className="mt-4 pt-4 border-t border-white/10">
+          <div className="text-sm text-gray-400 font-mono mb-3">音效设置</div>
+          
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              {soundEnabled ? (
+                <Volume2 className="w-4 h-4 text-neon-cyan" />
+              ) : (
+                <VolumeX className="w-4 h-4 text-gray-500" />
+              )}
+              <span className="text-xs text-gray-400">音效</span>
+            </div>
+            <button
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              className={`w-12 h-6 rounded-full transition-colors duration-300 ${
+                soundEnabled ? 'bg-neon-cyan' : 'bg-gray-600'
+              }`}
+            >
+              <div
+                className={`w-5 h-5 bg-white rounded-full shadow transform transition-transform duration-300 ${
+                  soundEnabled ? 'translate-x-6' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <VolumeX className="w-3 h-3 text-gray-500" />
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={volume}
+              onChange={(e) => setVolume(parseFloat(e.target.value))}
+              disabled={!soundEnabled}
+              className="flex-1 h-2 bg-dark-700 rounded-lg appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed accent-neon-cyan"
+            />
+            <Volume2 className="w-3 h-3 text-gray-500" />
+            <span className="text-xs text-gray-400 font-mono w-8">
+              {Math.round(volume * 100)}%
+            </span>
+          </div>
+        </div>
       </div>
     </div>
   );

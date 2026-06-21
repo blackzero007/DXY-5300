@@ -2,6 +2,7 @@ import React from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Difficulty, DIFFICULTY_CONFIG } from '@/types';
 import { Zap, Target, Flame } from 'lucide-react';
+import { audioManager } from '@/utils/audioManager';
 
 const difficultyIcons: Record<Difficulty, React.ReactNode> = {
   easy: <Zap className="w-5 h-5" />,
@@ -44,12 +45,15 @@ const difficultyStyles: Record<Difficulty, {
 };
 
 export const DifficultySelector: React.FC = () => {
-  const { difficulty, setDifficulty, gameStatus } = useGameStore();
+  const { difficulty, setDifficulty, gameStatus, soundEnabled } = useGameStore();
 
   const difficulties: Difficulty[] = ['easy', 'medium', 'hard'];
 
   const handleDifficultyChange = (newDifficulty: Difficulty) => {
     if (gameStatus !== 'playing') {
+      if (soundEnabled) {
+        audioManager.playClick();
+      }
       setDifficulty(newDifficulty);
     }
   };

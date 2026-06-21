@@ -1,4 +1,4 @@
-import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData } from '@/types';
+import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData, SoundSettings } from '@/types';
 import { getTodayString, isSameDay, isSameWeek, isConsecutiveDay } from './dateUtils';
 
 function safeParse<T>(json: string | null, defaultValue: T): T {
@@ -176,6 +176,17 @@ export function checkInToday(): CheckInData {
 export function isCheckedInToday(): boolean {
   const data = getCheckInData();
   return isSameDay(data.lastCheckInDate, getTodayString());
+}
+
+export function getSoundSettings(): SoundSettings {
+  return safeParse<SoundSettings>(
+    localStorage.getItem(STORAGE_KEYS.SOUND_SETTINGS),
+    { enabled: true, volume: 0.7 }
+  );
+}
+
+export function saveSoundSettings(settings: SoundSettings): void {
+  localStorage.setItem(STORAGE_KEYS.SOUND_SETTINGS, JSON.stringify(settings));
 }
 
 export function clearAllData(): void {

@@ -84,10 +84,16 @@ export interface CheckInData {
   streak: number;
 }
 
+export interface SoundSettings {
+  enabled: boolean;
+  volume: number;
+}
+
 export const STORAGE_KEYS = {
   GAME_RECORDS: 'maze_game_records',
   LEADERBOARD: 'maze_leaderboard',
   PLAYER_NAME: 'maze_player_name',
   TODAY_MAZE: 'maze_today',
   CHECK_IN: 'maze_check_in',
+  SOUND_SETTINGS: 'maze_sound_settings',
 };

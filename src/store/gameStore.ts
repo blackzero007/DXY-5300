@@ -1,14 +1,17 @@
 import { create } from 'zustand';
 import { Maze, PathPoint, Difficulty, GameState, GameRecord, CheckInData } from '@/types';
 import { generateMaze, findShortestPath } from '@/utils/mazeGenerator';
-import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData } from '@/utils/storage';
+import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
+import { audioManager } from '@/utils/audioManager';
 
 interface GameStore extends GameState {
   undoStack: PathPoint[][];
   redoStack: PathPoint[][];
   hintPath: { x: number; y: number }[];
   checkInData: CheckInData;
+  soundEnabled: boolean;
+  volume: number;
   setDifficulty: (difficulty: Difficulty) => void;
   generateNewMaze: () => void;
   startDrawing: () => void;
@@ -28,200 +31,237 @@ interface GameStore extends GameState {
   canRedo: () => boolean;
   showHintPath: () => void;
   hideHintPath: () => void;
+  setSoundEnabled: (enabled: boolean) => void;
+  setVolume: (volume: number) => void;
 }
 
-export const useGameStore = create<GameStore>((set, get) => ({
-  maze: null,
-  currentPath: [],
-  undoStack: [],
-  redoStack: [],
-  hintPath: [],
-  isDrawing: false,
-  gameStatus: 'idle',
-  elapsedTime: 0,
-  startTime: null,
-  difficulty: 'medium',
-  bestRecord: null,
-  checkInData: getCheckInData(),
+export const useGameStore = create<GameStore>((set, get) => {
+  const soundSettings = getSoundSettings();
+  audioManager.setVolume(soundSettings.volume);
+  audioManager.setMuted(!soundSettings.enabled);
 
-  setDifficulty: (difficulty) => {
-    set({ difficulty });
-    const state = get();
-    if (state.maze) {
-      const newMaze = generateMaze(difficulty);
-      const best = getBestRecord(newMaze.id);
-      set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [], hintPath: [] });
-    }
-  },
+  return {
+    maze: null,
+    currentPath: [],
+    undoStack: [],
+    redoStack: [],
+    hintPath: [],
+    isDrawing: false,
+    gameStatus: 'idle',
+    elapsedTime: 0,
+    startTime: null,
+    difficulty: 'medium',
+    bestRecord: null,
+    checkInData: getCheckInData(),
+    soundEnabled: soundSettings.enabled,
+    volume: soundSettings.volume,
 
-  generateNewMaze: () => {
-    const state = get();
-    const maze = generateMaze(state.difficulty);
-    const best = getBestRecord(maze.id);
-    set({ maze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [] });
-  },
+    setDifficulty: (difficulty) => {
+      set({ difficulty });
+      const state = get();
+      if (state.maze) {
+        const newMaze = generateMaze(difficulty);
+        const best = getBestRecord(newMaze.id);
+        set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, undoStack: [], redoStack: [], hintPath: [] });
+      }
+    },
 
-  startDrawing: () => {
-    const state = get();
-    if (state.gameStatus === 'idle') {
-      set({ gameStatus: 'playing', startTime: Date.now() });
-    }
-    if (state.gameStatus === 'playing') {
-      set({ isDrawing: true });
-    }
-  },
+    generateNewMaze: () => {
+      const state = get();
+      const maze = generateMaze(state.difficulty);
+      const best = getBestRecord(maze.id);
+      set({ maze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [] });
+    },
 
-  stopDrawing: () => {
-    set({ isDrawing: false });
-  },
+    startDrawing: () => {
+      const state = get();
+      if (state.gameStatus === 'idle') {
+        set({ gameStatus: 'playing', startTime: Date.now() });
+      }
+      if (state.gameStatus === 'playing') {
+        set({ isDrawing: true });
+      }
+    },
 
-  addPathPoint: (point) => {
-    const state = get();
-    if (state.isDrawing && state.gameStatus === 'playing') {
-      const newPath = [...state.currentPath];
-      const lastPoint = newPath[newPath.length - 1];
-      
-      if (!lastPoint || lastPoint.x !== point.x || lastPoint.y !== point.y) {
-        const timestamp = Date.now() - (state.startTime || Date.now());
-        newPath.push({ ...point, timestamp });
-        set({ 
-          currentPath: newPath, 
+    stopDrawing: () => {
+      set({ isDrawing: false });
+    },
+
+    addPathPoint: (point) => {
+      const state = get();
+      if (state.isDrawing && state.gameStatus === 'playing') {
+        const newPath = [...state.currentPath];
+        const lastPoint = newPath[newPath.length - 1];
+        
+        if (!lastPoint || lastPoint.x !== point.x || lastPoint.y !== point.y) {
+          const timestamp = Date.now() - (state.startTime || Date.now());
+          newPath.push({ ...point, timestamp });
+          set({ 
+            currentPath: newPath, 
+            undoStack: [...state.undoStack, state.currentPath],
+            redoStack: []
+          });
+
+          if (state.soundEnabled) {
+            audioManager.playMove();
+          }
+
+          if (state.maze && point.x === state.maze.end.x && point.y === state.maze.end.y) {
+            get().completeGame();
+          }
+        }
+      }
+    },
+
+    truncatePath: (index) => {
+      const state = get();
+      if (state.gameStatus !== 'playing') return;
+      const newPath = state.currentPath.slice(0, index + 1);
+      if (newPath.length !== state.currentPath.length) {
+        set({
+          currentPath: newPath,
           undoStack: [...state.undoStack, state.currentPath],
           redoStack: []
         });
-
-        if (state.maze && point.x === state.maze.end.x && point.y === state.maze.end.y) {
-          get().completeGame();
-        }
       }
-    }
-  },
+    },
 
-  truncatePath: (index) => {
-    const state = get();
-    if (state.gameStatus !== 'playing') return;
-    const newPath = state.currentPath.slice(0, index + 1);
-    if (newPath.length !== state.currentPath.length) {
+    clearPath: () => {
+      set({ currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [] });
+    },
+
+    startGame: () => {
+      set({ gameStatus: 'playing', startTime: Date.now(), currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
+    },
+
+    completeGame: () => {
+      const state = get();
+      const endTime = Date.now();
+      const totalTime = state.startTime ? endTime - state.startTime : 0;
+
+      const record: GameRecord = {
+        id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        mazeId: state.maze!.id,
+        date: getTodayString(),
+        difficulty: state.difficulty,
+        playerName: getPlayerName(),
+        time: totalTime,
+        path: state.currentPath,
+        createdAt: Date.now(),
+      };
+
+      saveGameRecord(record);
+      const best = getBestRecord(state.maze!.id);
+      const updatedCheckIn = checkInToday();
+
+      if (state.soundEnabled) {
+        audioManager.playVictory();
+      }
+
       set({
-        currentPath: newPath,
-        undoStack: [...state.undoStack, state.currentPath],
-        redoStack: []
+        gameStatus: 'completed',
+        elapsedTime: totalTime,
+        bestRecord: best,
+        checkInData: updatedCheckIn,
       });
-    }
-  },
+    },
 
-  clearPath: () => {
-    set({ currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [] });
-  },
+    resetGame: () => {
+      set({
+        currentPath: [],
+        isDrawing: false,
+        gameStatus: 'idle',
+        elapsedTime: 0,
+        startTime: null,
+        undoStack: [],
+        redoStack: [],
+        hintPath: [],
+      });
+    },
 
-  startGame: () => {
-    set({ gameStatus: 'playing', startTime: Date.now(), currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
-  },
+    setElapsedTime: (time) => {
+      set({ elapsedTime: time });
+    },
 
-  completeGame: () => {
-    const state = get();
-    const endTime = Date.now();
-    const totalTime = state.startTime ? endTime - state.startTime : 0;
+    startReplay: () => {
+      set({ gameStatus: 'replaying', currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
+    },
 
-    const record: GameRecord = {
-      id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      mazeId: state.maze!.id,
-      date: getTodayString(),
-      difficulty: state.difficulty,
-      playerName: getPlayerName(),
-      time: totalTime,
-      path: state.currentPath,
-      createdAt: Date.now(),
-    };
+    stopReplay: () => {
+      set({ gameStatus: 'idle', currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
+    },
 
-    saveGameRecord(record);
-    const best = getBestRecord(state.maze!.id);
-    const updatedCheckIn = checkInToday();
+    undo: () => {
+      const state = get();
+      if (state.undoStack.length === 0 || state.gameStatus !== 'playing') return;
+      const previousPath = state.undoStack[state.undoStack.length - 1];
+      const newUndoStack = state.undoStack.slice(0, -1);
+      set({
+        currentPath: previousPath,
+        undoStack: newUndoStack,
+        redoStack: [...state.redoStack, state.currentPath],
+      });
+    },
 
-    set({
-      gameStatus: 'completed',
-      elapsedTime: totalTime,
-      bestRecord: best,
-      checkInData: updatedCheckIn,
-    });
-  },
+    redo: () => {
+      const state = get();
+      if (state.redoStack.length === 0 || state.gameStatus !== 'playing') return;
+      const nextPath = state.redoStack[state.redoStack.length - 1];
+      const newRedoStack = state.redoStack.slice(0, -1);
+      set({
+        currentPath: nextPath,
+        redoStack: newRedoStack,
+        undoStack: [...state.undoStack, state.currentPath],
+      });
+    },
 
-  resetGame: () => {
-    set({
-      currentPath: [],
-      isDrawing: false,
-      gameStatus: 'idle',
-      elapsedTime: 0,
-      startTime: null,
-      undoStack: [],
-      redoStack: [],
-      hintPath: [],
-    });
-  },
+    canUndo: () => {
+      const state = get();
+      return state.undoStack.length > 0 && state.gameStatus === 'playing';
+    },
 
-  setElapsedTime: (time) => {
-    set({ elapsedTime: time });
-  },
+    canRedo: () => {
+      const state = get();
+      return state.redoStack.length > 0 && state.gameStatus === 'playing';
+    },
 
-  startReplay: () => {
-    set({ gameStatus: 'replaying', currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
-  },
+    showHintPath: () => {
+      const state = get();
+      if (!state.maze || state.gameStatus !== 'playing') return;
 
-  stopReplay: () => {
-    set({ gameStatus: 'idle', currentPath: [], undoStack: [], redoStack: [], hintPath: [] });
-  },
+      const shortestPath = findShortestPath(
+        state.maze.cells,
+        state.maze.start,
+        state.maze.end
+      );
+      set({ hintPath: shortestPath });
 
-  undo: () => {
-    const state = get();
-    if (state.undoStack.length === 0 || state.gameStatus !== 'playing') return;
-    const previousPath = state.undoStack[state.undoStack.length - 1];
-    const newUndoStack = state.undoStack.slice(0, -1);
-    set({
-      currentPath: previousPath,
-      undoStack: newUndoStack,
-      redoStack: [...state.redoStack, state.currentPath],
-    });
-  },
+      setTimeout(() => {
+        set({ hintPath: [] });
+      }, 3000);
+    },
 
-  redo: () => {
-    const state = get();
-    if (state.redoStack.length === 0 || state.gameStatus !== 'playing') return;
-    const nextPath = state.redoStack[state.redoStack.length - 1];
-    const newRedoStack = state.redoStack.slice(0, -1);
-    set({
-      currentPath: nextPath,
-      redoStack: newRedoStack,
-      undoStack: [...state.undoStack, state.currentPath],
-    });
-  },
-
-  canUndo: () => {
-    const state = get();
-    return state.undoStack.length > 0 && state.gameStatus === 'playing';
-  },
-
-  canRedo: () => {
-    const state = get();
-    return state.redoStack.length > 0 && state.gameStatus === 'playing';
-  },
-
-  showHintPath: () => {
-    const state = get();
-    if (!state.maze || state.gameStatus !== 'playing') return;
-
-    const shortestPath = findShortestPath(
-      state.maze.cells,
-      state.maze.start,
-      state.maze.end
-    );
-    set({ hintPath: shortestPath });
-
-    setTimeout(() => {
+    hideHintPath: () => {
       set({ hintPath: [] });
-    }, 3000);
-  },
+    },
 
-  hideHintPath: () => {
-    set({ hintPath: [] });
-  },
-}));
+    setSoundEnabled: (enabled) => {
+      audioManager.setMuted(!enabled);
+      saveSoundSettings({ enabled, volume: get().volume });
+      set({ soundEnabled: enabled });
+      if (enabled) {
+        audioManager.playClick();
+      }
+    },
+
+    setVolume: (volume) => {
+      const clampedVolume = Math.max(0, Math.min(1, volume));
+      audioManager.setVolume(clampedVolume);
+      saveSoundSettings({ enabled: get().soundEnabled, volume: clampedVolume });
+      set({ volume: clampedVolume });
+      if (get().soundEnabled) {
+        audioManager.playClick();
+      }
+    },
+  };
+});
