@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { PathPoint, Difficulty, Algorithm, GameState, GameRecord, CheckInData, Achievement, PlayerState, GameMode, CustomMazeConfig } from '@/types';
+import { PathPoint, Difficulty, Algorithm, GameState, GameRecord, CheckInData, Achievement, PlayerState, GameMode, CustomMazeConfig, HeatmapCell } from '@/types';
 import { generateMaze, findShortestPath, canMoveBetween, generateCustomMaze } from '@/utils/mazeGenerator';
-import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings, saveCustomMazeRecord } from '@/utils/storage';
+import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings, saveCustomMazeRecord, getHeatmapData } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
 import { audioManager } from '@/utils/audioManager';
 import { checkAchievements } from '@/utils/achievementService';
@@ -22,6 +22,8 @@ interface GameStore extends GameState {
   soundEnabled: boolean;
   volume: number;
   newlyUnlockedAchievements: Achievement[];
+  heatmapEnabled: boolean;
+  heatmapData: HeatmapCell[];
   setDifficulty: (difficulty: Difficulty) => void;
   setAlgorithm: (algorithm: Algorithm) => void;
   generateNewMaze: () => void;
@@ -57,6 +59,8 @@ interface GameStore extends GameState {
   battleCompletePlayer: (player: 1 | 2) => void;
   battleSetElapsedTime: (player: 1 | 2, time: number) => void;
   resetBattleGame: () => void;
+  toggleHeatmap: () => void;
+  refreshHeatmapData: () => void;
 }
 
 export const useGameStore = create<GameStore>((set, get) => {
@@ -87,6 +91,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     winner: null,
     customMazeConfig: null,
     gamePlayMode: 'standard',
+    heatmapEnabled: false,
+    heatmapData: getHeatmapData(),
 
     setDifficulty: (difficulty) => {
       set({ difficulty });
@@ -263,6 +269,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         bestRecord: best,
         checkInData: updatedCheckIn,
         newlyUnlockedAchievements: allNewAchievements,
+        heatmapData: getHeatmapData(),
       });
     },
 
@@ -554,6 +561,23 @@ export const useGameStore = create<GameStore>((set, get) => {
         player2: initialPlayerState(),
         winner: null,
       });
+    },
+
+    toggleHeatmap: () => {
+      const state = get();
+      const newEnabled = !state.heatmapEnabled;
+      if (newEnabled) {
+        set({ heatmapEnabled: true, heatmapData: getHeatmapData() });
+      } else {
+        set({ heatmapEnabled: false });
+      }
+      if (state.soundEnabled) {
+        audioManager.playClick();
+      }
+    },
+
+    refreshHeatmapData: () => {
+      set({ heatmapData: getHeatmapData() });
     },
   };
 });

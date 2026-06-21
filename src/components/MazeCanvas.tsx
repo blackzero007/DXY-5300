@@ -4,7 +4,7 @@ import { usePathDrawing } from '@/hooks/usePathDrawing';
 import { useKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 import { useTimer } from '@/hooks/useTimer';
 import { useTheme } from '@/hooks/useTheme';
-import { PathPoint } from '@/types';
+import { PathPoint, HeatmapCell } from '@/types';
 
 export interface MazeCanvasRef {
   getCanvas: () => HTMLCanvasElement | null;
@@ -27,7 +27,7 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
     getCanvas: () => canvasRef.current,
   }));
   const containerRef = useRef<HTMLDivElement>(null);
-  const { maze, currentPath, gameStatus, startReplay, stopReplay, hintPath } = useGameStore();
+  const { maze, currentPath, gameStatus, startReplay, stopReplay, hintPath, heatmapEnabled, heatmapData } = useGameStore();
   const {
     handleMouseDown,
     handleMouseMove,
@@ -167,6 +167,39 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
 
     ctx.shadowBlur = 0;
 
+    const getHeatmapColor = (count: number, maxCount: number): string => {
+      const ratio = maxCount > 0 ? count / maxCount : 0;
+      const r = Math.round(ratio * 255);
+      const b = Math.round((1 - ratio) * 255);
+      const g = Math.round(100 * (1 - Math.abs(ratio - 0.5) * 2));
+      return `rgba(${r}, ${g}, ${b}, 0.4)`;
+    };
+
+    if (heatmapEnabled && heatmapData.length > 0 && maze) {
+      const maxCount = Math.max(...heatmapData.map(cell => cell.count));
+      const heatmapMap = new Map<string, HeatmapCell>();
+      heatmapData.forEach(cell => {
+        heatmapMap.set(`${cell.x},${cell.y}`, cell);
+      });
+
+      for (let y = 0; y < maze.size.height; y++) {
+        for (let x = 0; x < maze.size.width; x++) {
+          const key = `${x},${y}`;
+          const cellData = heatmapMap.get(key);
+          if (cellData) {
+            const color = getHeatmapColor(cellData.count, maxCount);
+            ctx.fillStyle = color;
+            ctx.fillRect(
+              x * cellSize + 1,
+              y * cellSize + 1,
+              cellSize - 2,
+              cellSize - 2
+            );
+          }
+        }
+      }
+    }
+
     if (hintPath.length > 1) {
       ctx.strokeStyle = currentMazeTheme.hintPathColor;
       ctx.lineWidth = cellSize * 0.3;
@@ -245,7 +278,7 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
     }
 
     ctx.restore();
-  }, [maze, currentPath, cellSize, offset, gameStatus, replayPath, replayIndex, hintPath, currentMazeTheme, getStartGradient, getEndGradient, getCompletionPulseGradient, hexToRgba]);
+  }, [maze, currentPath, cellSize, offset, gameStatus, replayPath, replayIndex, hintPath, heatmapEnabled, heatmapData, currentMazeTheme, getStartGradient, getEndGradient, getCompletionPulseGradient, hexToRgba]);
 
   useEffect(() => {
     drawMaze();

@@ -1,4 +1,4 @@
-import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData, SoundSettings, UnlockedAchievement, AchievementId, CustomMazeRecord } from '@/types';
+import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData, SoundSettings, UnlockedAchievement, AchievementId, CustomMazeRecord, HeatmapCell } from '@/types';
 import { getTodayString, isSameDay, isSameWeek, isConsecutiveDay } from './dateUtils';
 
 type StandardDifficulty = Exclude<Difficulty, 'custom'>;
@@ -243,4 +243,28 @@ export function getCustomMazeRecords(): CustomMazeRecord[] {
 
 export function clearAllData(): void {
   Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
+}
+
+export function getHeatmapData(): HeatmapCell[] {
+  const records = getGameRecords();
+  const frequencyMap = new Map<string, number>();
+
+  records.forEach(record => {
+    const uniqueCells = new Set<string>();
+    record.path.forEach(point => {
+      const key = `${point.x},${point.y}`;
+      uniqueCells.add(key);
+    });
+    uniqueCells.forEach(key => {
+      frequencyMap.set(key, (frequencyMap.get(key) || 0) + 1);
+    });
+  });
+
+  const heatmapData: HeatmapCell[] = [];
+  frequencyMap.forEach((count, key) => {
+    const [x, y] = key.split(',').map(Number);
+    heatmapData.push({ x, y, count });
+  });
+
+  return heatmapData;
 }

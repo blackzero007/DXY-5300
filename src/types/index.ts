@@ -170,6 +170,12 @@ export interface UnlockedAchievement {
   unlockedAt: number;
 }
 
+export interface HeatmapCell {
+  x: number;
+  y: number;
+  count: number;
+}
+
 export const STORAGE_KEYS = {
   GAME_RECORDS: 'maze_game_records',
   LEADERBOARD: 'maze_leaderboard',

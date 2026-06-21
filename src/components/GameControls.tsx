@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { RotateCcw, Play, Eye, Edit3, User, Undo2, Redo2, Lightbulb, Volume2, VolumeX, Download, Copy, Check, Keyboard, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
+import { RotateCcw, Play, Eye, Edit3, User, Undo2, Redo2, Lightbulb, Volume2, VolumeX, Download, Copy, Check, Keyboard, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Flame } from 'lucide-react';
 import { getPlayerName, savePlayerName } from '@/utils/storage';
 import { audioManager } from '@/utils/audioManager';
 import { MazeCanvasRef } from './MazeCanvas';
@@ -37,6 +37,8 @@ export const GameControls: React.FC<GameControlsProps> = ({ canvasRef }) => {
     setVolume,
     difficulty,
     elapsedTime,
+    heatmapEnabled,
+    toggleHeatmap,
   } = useGameStore();
 
   const playClick = () => {
@@ -200,6 +202,40 @@ export const GameControls: React.FC<GameControlsProps> = ({ canvasRef }) => {
             <Lightbulb className="w-4 h-4" />
             <span>{hintPath.length > 0 ? '提示已显示' : '提示/求解'}</span>
           </button>
+        )}
+
+        <div className="flex items-center justify-between py-2 px-3 bg-dark-700/50 rounded-lg border border-white/10">
+          <div className="flex items-center gap-2">
+            <Flame className={`w-4 h-4 ${heatmapEnabled ? 'text-orange-500' : 'text-gray-500'}`} />
+            <span className={`text-sm ${heatmapEnabled ? 'text-orange-400' : 'text-gray-400'}`}>热度图模式</span>
+          </div>
+          <button
+            onClick={() => {
+              playClick();
+              toggleHeatmap();
+            }}
+            className={`w-12 h-6 rounded-full transition-colors duration-300 ${
+              heatmapEnabled ? 'bg-gradient-to-r from-blue-500 to-red-500' : 'bg-gray-600'
+            }`}
+            title="显示/隐藏历史路径热力图"
+          >
+            <div
+              className={`w-5 h-5 bg-white rounded-full shadow transform transition-transform duration-300 ${
+                heatmapEnabled ? 'translate-x-6' : 'translate-x-0.5'
+              }`}
+            />
+          </button>
+        </div>
+
+        {heatmapEnabled && (
+          <div className="text-xs text-gray-500 px-1">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-blue-400">低频</span>
+              <div className="flex-1 h-2 mx-2 rounded bg-gradient-to-r from-blue-500 via-green-500 to-red-500" />
+              <span className="text-red-400">高频</span>
+            </div>
+            <div className="text-center text-gray-500">显示所有历史记录中格子被访问的频次</div>
+          </div>
         )}
 
         {gameStatus === 'completed' && (
