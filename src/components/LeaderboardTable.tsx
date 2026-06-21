@@ -3,6 +3,8 @@ import { Difficulty, LeaderboardType, DIFFICULTY_CONFIG, LeaderboardEntry } from
 import { getLeaderboard } from '@/utils/storage';
 import { formatTime, getTodayString } from '@/utils/dateUtils';
 import { Trophy, Medal, Award, Calendar, TrendingUp } from 'lucide-react';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { getPlayerColor } from '@/lib/utils';
 
 export const LeaderboardTable: React.FC = () => {
   const [type, setType] = useState<LeaderboardType>('daily');
@@ -105,36 +107,50 @@ export const LeaderboardTable: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-2">
-            {entries.map((entry, index) => (
-              <div
-                key={index}
-                className={`
-                  flex items-center gap-4 p-4 rounded-lg border transition-all duration-300
-                  ${getRankStyle(entry.rank)}
-                  ${entry.rank <= 3 ? 'animate-pulse-neon' : ''}
-                `}
-                style={{
-                  animationDelay: `${index * 100}ms`,
-                }}
-              >
-                <div className="flex-shrink-0">
-                  {getRankIcon(entry.rank)}
-                </div>
-                <div className="flex-grow">
-                  <div className="font-mono text-white">
-                    {entry.playerName}
+            {entries.map((entry, index) => {
+              const playerColor = getPlayerColor(entry.playerName);
+              return (
+                <div
+                  key={index}
+                  className={`
+                    flex items-center gap-4 p-4 rounded-lg border transition-all duration-300 relative overflow-hidden
+                    ${getRankStyle(entry.rank)}
+                    ${entry.rank <= 3 ? 'animate-pulse-neon' : ''}
+                  `}
+                  style={{
+                    animationDelay: `${index * 100}ms`,
+                  }}
+                >
+                  <div
+                    className="absolute left-0 top-0 bottom-0 w-1"
+                    style={{ backgroundColor: playerColor }}
+                  />
+                  <div className="flex-shrink-0 pl-2">
+                    {getRankIcon(entry.rank)}
                   </div>
-                  <div className="text-xs text-gray-500">
-                    {entry.date}
+                  <PlayerAvatar playerName={entry.playerName} size="md" />
+                  <div className="flex-grow">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-white">
+                        {entry.playerName}
+                      </span>
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: playerColor }}
+                      />
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {entry.date}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className={`font-display text-xl ${entry.rank === 1 ? 'neon-text-yellow' : entry.rank === 2 ? 'text-gray-300' : entry.rank === 3 ? 'text-amber-500' : 'neon-text-cyan'}`}>
+                      {formatTime(entry.time)}
+                    </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className={`font-display text-xl ${entry.rank === 1 ? 'neon-text-yellow' : entry.rank === 2 ? 'text-gray-300' : entry.rank === 3 ? 'text-amber-500' : 'neon-text-cyan'}`}>
-                    {formatTime(entry.time)}
-                  </div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
