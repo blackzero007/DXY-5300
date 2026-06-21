@@ -407,3 +407,11 @@ export function getMazeDataForRecord(record: GameRecord): {
     };
   }
 }
+
+export function isTutorialCompleted(): boolean {
+  return localStorage.getItem(STORAGE_KEYS.TUTORIAL_COMPLETED) === 'true';
+}
+
+export function markTutorialCompleted(): void {
+  localStorage.setItem(STORAGE_KEYS.TUTORIAL_COMPLETED, 'true');
+}

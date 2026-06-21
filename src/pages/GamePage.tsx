@@ -12,7 +12,9 @@ import { StreakBanner } from '@/components/StreakBanner';
 import { CompletionModal } from '@/components/CompletionModal';
 import { AchievementToast } from '@/components/AchievementToast';
 import { BattleModeSelector } from '@/components/BattleModeSelector';
+import { TutorialOverlay } from '@/components/TutorialOverlay';
 import { GameRecord, Achievement } from '@/types';
+import { isTutorialCompleted, markTutorialCompleted } from '@/utils/storage';
 
 export const GamePage: React.FC = () => {
   const { maze, generateNewMaze, gameStatus, bestRecord, newlyUnlockedAchievements, clearNewlyUnlockedAchievements, gamePlayMode, pendingRechallengeRecord, loadMazeFromRecord } = useGameStore();
@@ -22,7 +24,25 @@ export const GamePage: React.FC = () => {
   const [currentToastAchievement, setCurrentToastAchievement] = useState<Achievement | null>(null);
   const [toastQueue, setToastQueue] = useState<Achievement[]>([]);
   const [showCustomForm, setShowCustomForm] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
   const mazeCanvasRef = useRef<MazeCanvasRef>(null);
+
+  useEffect(() => {
+    if (maze && !isTutorialCompleted()) {
+      const timer = setTimeout(() => setShowTutorial(true), 500);
+      return () => clearTimeout(timer);
+    }
+  }, [maze]);
+
+  const handleTutorialComplete = () => {
+    markTutorialCompleted();
+    setShowTutorial(false);
+  };
+
+  const handleTutorialSkip = () => {
+    markTutorialCompleted();
+    setShowTutorial(false);
+  };
 
   useEffect(() => {
     if (pendingRechallengeRecord) {
@@ -125,6 +145,13 @@ export const GamePage: React.FC = () => {
         achievement={currentToastAchievement}
         onClose={handleToastClose}
       />
+
+      {showTutorial && (
+        <TutorialOverlay
+          onComplete={handleTutorialComplete}
+          onSkip={handleTutorialSkip}
+        />
+      )}
     </div>
   );
 };

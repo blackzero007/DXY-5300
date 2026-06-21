@@ -186,4 +186,5 @@ export const STORAGE_KEYS = {
   ACHIEVEMENTS: 'maze_achievements',
   MAZE_THEME: 'maze_visual_theme',
   CUSTOM_MAZE_RECORDS: 'maze_custom_records',
+  TUTORIAL_COMPLETED: 'maze_tutorial_completed',
 };
