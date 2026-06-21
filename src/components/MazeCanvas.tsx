@@ -3,6 +3,7 @@ import { useGameStore } from '@/store/gameStore';
 import { usePathDrawing } from '@/hooks/usePathDrawing';
 import { useKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 import { useTimer } from '@/hooks/useTimer';
+import { useTheme } from '@/hooks/useTheme';
 import { PathPoint } from '@/types';
 
 export interface MazeCanvasRef {
@@ -36,10 +37,11 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
     handleTouchEnd,
     setCanvasConfig,
   } = usePathDrawing(canvasRef);
-  
+  const { currentMazeTheme, getStartGradient, getEndGradient, getCompletionPulseGradient, hexToRgba } = useTheme();
+
   useKeyboardNavigation();
   useTimer();
-  
+
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [cellSize, setCellSize] = useState(0);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -95,7 +97,7 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
 
     const wallWidth = Math.max(2, cellSize * 0.1);
 
-    ctx.strokeStyle = '#475569';
+    ctx.strokeStyle = currentMazeTheme.wallColor;
     ctx.lineWidth = wallWidth;
     ctx.lineCap = 'round';
 
@@ -137,33 +139,27 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
     const endY = maze.end.y * cellSize + cellSize / 2;
     const markerRadius = Math.max(2, cellSize * 0.35);
 
-    const startGradient = ctx.createRadialGradient(startX, startY, 0, startX, startY, markerRadius * 2);
-    startGradient.addColorStop(0, 'rgba(34, 211, 238, 0.8)');
-    startGradient.addColorStop(0.5, 'rgba(34, 211, 238, 0.3)');
-    startGradient.addColorStop(1, 'rgba(34, 211, 238, 0)');
-    ctx.fillStyle = startGradient;
+    const startGlowGradient = getStartGradient(ctx, startX, startY, markerRadius);
+    ctx.fillStyle = startGlowGradient;
     ctx.beginPath();
     ctx.arc(startX, startY, markerRadius * 2, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#22d3ee';
-    ctx.shadowColor = '#22d3ee';
+    ctx.fillStyle = currentMazeTheme.startColor;
+    ctx.shadowColor = currentMazeTheme.startShadowColor;
     ctx.shadowBlur = 15;
     ctx.beginPath();
     ctx.arc(startX, startY, markerRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    const endGradient = ctx.createRadialGradient(endX, endY, 0, endX, endY, markerRadius * 2);
-    endGradient.addColorStop(0, 'rgba(236, 72, 153, 0.8)');
-    endGradient.addColorStop(0.5, 'rgba(236, 72, 153, 0.3)');
-    endGradient.addColorStop(1, 'rgba(236, 72, 153, 0)');
-    ctx.fillStyle = endGradient;
+    const endGlowGradient = getEndGradient(ctx, endX, endY, markerRadius);
+    ctx.fillStyle = endGlowGradient;
     ctx.beginPath();
     ctx.arc(endX, endY, markerRadius * 2, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#ec4899';
-    ctx.shadowColor = '#ec4899';
+    ctx.fillStyle = currentMazeTheme.endColor;
+    ctx.shadowColor = currentMazeTheme.endShadowColor;
     ctx.shadowBlur = 15;
     ctx.beginPath();
     ctx.arc(endX, endY, markerRadius, 0, Math.PI * 2);
@@ -172,12 +168,12 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
     ctx.shadowBlur = 0;
 
     if (hintPath.length > 1) {
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+      ctx.strokeStyle = currentMazeTheme.hintPathColor;
       ctx.lineWidth = cellSize * 0.3;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.setLineDash([cellSize * 0.3, cellSize * 0.2]);
-      ctx.shadowColor = 'rgba(251, 191, 36, 0.5)';
+      ctx.shadowColor = currentMazeTheme.hintPathColor;
       ctx.shadowBlur = 10;
 
       ctx.beginPath();
@@ -203,11 +199,11 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
       : currentPath;
 
     if (pathToDraw.length > 1) {
-      ctx.strokeStyle = '#22d3ee';
+      ctx.strokeStyle = currentMazeTheme.pathColor;
       ctx.lineWidth = cellSize * 0.4;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.shadowColor = '#22d3ee';
+      ctx.shadowColor = currentMazeTheme.pathShadowColor;
       ctx.shadowBlur = 10;
 
       ctx.beginPath();
@@ -229,16 +225,12 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
       if (gameStatus === 'completed') {
         const lastPoint = pathToDraw[pathToDraw.length - 1];
         const pulseRadius = Math.max(1, cellSize * 0.4 + Math.sin(Date.now() / 200) * 5);
-        const pulseGradient = ctx.createRadialGradient(
-          lastPoint.x * cellSize + cellSize / 2,
-          lastPoint.y * cellSize + cellSize / 2,
-          0,
+        const pulseGradient = getCompletionPulseGradient(
+          ctx,
           lastPoint.x * cellSize + cellSize / 2,
           lastPoint.y * cellSize + cellSize / 2,
           pulseRadius
         );
-        pulseGradient.addColorStop(0, 'rgba(168, 85, 247, 0.8)');
-        pulseGradient.addColorStop(1, 'rgba(168, 85, 247, 0)');
         ctx.fillStyle = pulseGradient;
         ctx.beginPath();
         ctx.arc(
@@ -253,7 +245,7 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
     }
 
     ctx.restore();
-  }, [maze, currentPath, cellSize, offset, gameStatus, replayPath, replayIndex, hintPath]);
+  }, [maze, currentPath, cellSize, offset, gameStatus, replayPath, replayIndex, hintPath, currentMazeTheme, getStartGradient, getEndGradient, getCompletionPulseGradient, hexToRgba]);
 
   useEffect(() => {
     drawMaze();
@@ -325,10 +317,10 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
         ref={canvasRef}
         width={canvasSize.width}
         height={canvasSize.height}
-        className="rounded-xl cursor-crosshair"
+        className="rounded-xl cursor-crosshair transition-all duration-500"
         style={{
-          background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
-          boxShadow: '0 0 30px rgba(34, 211, 238, 0.2), inset 0 0 60px rgba(0, 0, 0, 0.3)',
+          background: currentMazeTheme.canvasBackground,
+          boxShadow: currentMazeTheme.canvasBoxShadow,
         }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -338,7 +330,7 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       />
-      
+
       {gameStatus === 'replaying' && (
         <button
           onClick={stopReplayMode}

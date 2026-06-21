@@ -4,6 +4,7 @@ import { MazeCanvas, MazeCanvasRef } from '@/components/MazeCanvas';
 import { Timer } from '@/components/Timer';
 import { DifficultySelector } from '@/components/DifficultySelector';
 import { GameControls } from '@/components/GameControls';
+import { ThemeSelector } from '@/components/ThemeSelector';
 import { Confetti } from '@/components/Confetti';
 import { StreakBanner } from '@/components/StreakBanner';
 import { CompletionModal } from '@/components/CompletionModal';
@@ -67,6 +68,7 @@ export const GamePage: React.FC = () => {
         <StreakBanner />
         <Timer />
         <DifficultySelector />
+        <ThemeSelector />
       </div>
 
       <div className="flex-1 p-4 order-1 lg:order-2 min-h-0">

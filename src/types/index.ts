@@ -96,6 +96,26 @@ export type AchievementId =
   | 'perfect_path'
   | 'streak_7';
 
+export interface MazeVisualTheme {
+  id: string;
+  name: string;
+  description: string;
+  wallColor: string;
+  pathColor: string;
+  pathShadowColor: string;
+  startColor: string;
+  startShadowColor: string;
+  endColor: string;
+  endShadowColor: string;
+  hintPathColor: string;
+  canvasBackground: string;
+  canvasBoxShadow: string;
+  completionPulseColor: string;
+  previewColors: string[];
+}
+
+export type MazeThemeId = 'cyberpunk' | 'terminal' | 'sakura' | 'minimal';
+
 export interface Achievement {
   id: AchievementId;
   name: string;
@@ -118,4 +138,5 @@ export const STORAGE_KEYS = {
   CHECK_IN: 'maze_check_in',
   SOUND_SETTINGS: 'maze_sound_settings',
   ACHIEVEMENTS: 'maze_achievements',
+  MAZE_THEME: 'maze_visual_theme',
 };
