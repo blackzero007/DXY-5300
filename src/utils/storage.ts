@@ -1,5 +1,6 @@
-import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData, SoundSettings, UnlockedAchievement, AchievementId, CustomMazeRecord, HeatmapCell } from '@/types';
-import { getTodayString, isSameDay, isSameWeek, isConsecutiveDay } from './dateUtils';
+import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData, SoundSettings, UnlockedAchievement, AchievementId, CustomMazeRecord, HeatmapCell, Maze, Cell, Algorithm, DIFFICULTY_CONFIG } from '@/types';
+import { getTodayString, isSameDay, isSameWeek, isConsecutiveDay, generateDailySeed } from './dateUtils';
+import { generatePrimMaze, generateDFSMaze, generateKruskalMaze, generateWilsonMaze, cornerToPosition } from './mazeGenerator';
 
 type StandardDifficulty = Exclude<Difficulty, 'custom'>;
 
@@ -267,4 +268,70 @@ export function getHeatmapData(): HeatmapCell[] {
   });
 
   return heatmapData;
+}
+
+function parseAlgorithmFromMazeId(mazeId: string): Algorithm {
+  const parts = mazeId.split('-');
+  const algorithm = parts[parts.length - 1] as Algorithm;
+  if (['prim', 'dfs', 'kruskal', 'wilson'].includes(algorithm)) {
+    return algorithm;
+  }
+  return 'prim';
+}
+
+function generateCellsByAlgorithm(
+  width: number,
+  height: number,
+  seed: number,
+  algorithm: Algorithm
+): Cell[][] {
+  switch (algorithm) {
+    case 'prim':
+      return generatePrimMaze(width, height, seed);
+    case 'dfs':
+      return generateDFSMaze(width, height, seed);
+    case 'kruskal':
+      return generateKruskalMaze(width, height, seed);
+    case 'wilson':
+      return generateWilsonMaze(width, height, seed);
+    default:
+      return generatePrimMaze(width, height, seed);
+  }
+}
+
+export function getMazeDataForRecord(record: GameRecord): {
+  cells: Cell[][];
+  start: { x: number; y: number };
+  end: { x: number; y: number };
+} | null {
+  if (record.difficulty === 'custom') {
+    const customRecords = getCustomMazeRecords();
+    const customRecord = customRecords.find(
+      cr => cr.time === record.time && cr.pathLength === record.path.length
+    );
+    if (!customRecord) return null;
+
+    const { width, height } = customRecord.size;
+    const cells = generateCellsByAlgorithm(
+      width,
+      height,
+      customRecord.seed,
+      customRecord.config.algorithm
+    );
+    return {
+      cells,
+      start: customRecord.start,
+      end: customRecord.end,
+    };
+  } else {
+    const algorithm = parseAlgorithmFromMazeId(record.mazeId);
+    const { width, height } = DIFFICULTY_CONFIG[record.difficulty];
+    const seed = generateDailySeed(record.date, record.difficulty);
+    const cells = generateCellsByAlgorithm(width, height, seed, algorithm);
+    return {
+      cells,
+      start: { x: 0, y: 0 },
+      end: { x: width - 1, y: height - 1 },
+    };
+  }
 }
