@@ -1,6 +1,28 @@
-export type Difficulty = 'easy' | 'medium' | 'hard';
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'custom';
 
 export type Algorithm = 'prim' | 'dfs';
+
+export type CornerPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+export interface CustomMazeConfig {
+  width: number;
+  height: number;
+  algorithm: Algorithm;
+  startCorner: CornerPosition;
+  endCorner: CornerPosition;
+}
+
+export interface CustomMazeRecord {
+  id: string;
+  config: CustomMazeConfig;
+  seed: number;
+  size: { width: number; height: number };
+  start: { x: number; y: number };
+  end: { x: number; y: number };
+  completedAt: number;
+  time: number;
+  pathLength: number;
+}
 
 export interface Cell {
   x: number;
@@ -85,12 +107,15 @@ export interface GameState {
   player1: PlayerState;
   player2: PlayerState;
   winner: 1 | 2 | null;
+  customMazeConfig: CustomMazeConfig | null;
+  gamePlayMode: 'standard' | 'custom';
 }
 
 export const DIFFICULTY_CONFIG: Record<Difficulty, { width: number; height: number; label: string }> = {
   easy: { width: 10, height: 10, label: '简单' },
   medium: { width: 20, height: 20, label: '中等' },
   hard: { width: 30, height: 30, label: '困难' },
+  custom: { width: 0, height: 0, label: '自定义' },
 };
 
 export interface CheckInData {
@@ -153,4 +178,5 @@ export const STORAGE_KEYS = {
   SOUND_SETTINGS: 'maze_sound_settings',
   ACHIEVEMENTS: 'maze_achievements',
   MAZE_THEME: 'maze_visual_theme',
+  CUSTOM_MAZE_RECORDS: 'maze_custom_records',
 };

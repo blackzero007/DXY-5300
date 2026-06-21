@@ -1,5 +1,7 @@
-import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData, SoundSettings, UnlockedAchievement, AchievementId } from '@/types';
+import { GameRecord, LeaderboardEntry, LeaderboardType, Difficulty, STORAGE_KEYS, CheckInData, SoundSettings, UnlockedAchievement, AchievementId, CustomMazeRecord } from '@/types';
 import { getTodayString, isSameDay, isSameWeek, isConsecutiveDay } from './dateUtils';
+
+type StandardDifficulty = Exclude<Difficulty, 'custom'>;
 
 function safeParse<T>(json: string | null, defaultValue: T): T {
   if (!json) return defaultValue;
@@ -14,7 +16,9 @@ export function saveGameRecord(record: GameRecord): void {
   const records = getGameRecords();
   records.push(record);
   localStorage.setItem(STORAGE_KEYS.GAME_RECORDS, JSON.stringify(records));
-  updateLeaderboard(record);
+  if (record.difficulty !== 'custom') {
+    updateLeaderboard(record);
+  }
 }
 
 export function getGameRecords(): GameRecord[] {
@@ -55,6 +59,7 @@ function updateLeaderboard(record: GameRecord): void {
   const leaderboard = getLeaderboardData();
   const dateKey = record.date;
   const weekKey = record.date.substring(0, 7);
+  const difficulty = record.difficulty as StandardDifficulty;
 
   if (!leaderboard.daily[dateKey]) {
     leaderboard.daily[dateKey] = { easy: [], medium: [], hard: [] };
@@ -63,19 +68,19 @@ function updateLeaderboard(record: GameRecord): void {
     leaderboard.weekly[weekKey] = { easy: [], medium: [], hard: [] };
   }
 
-  addToLeaderboardList(leaderboard.daily[dateKey][record.difficulty], record);
-  addToLeaderboardList(leaderboard.weekly[weekKey][record.difficulty], record);
+  addToLeaderboardList(leaderboard.daily[dateKey][difficulty], record, difficulty);
+  addToLeaderboardList(leaderboard.weekly[weekKey][difficulty], record, difficulty);
 
   localStorage.setItem(STORAGE_KEYS.LEADERBOARD, JSON.stringify(leaderboard));
 }
 
-function addToLeaderboardList(list: LeaderboardEntry[], record: GameRecord): void {
+function addToLeaderboardList(list: LeaderboardEntry[], record: GameRecord, difficulty: StandardDifficulty): void {
   const entry: LeaderboardEntry = {
     rank: 0,
     playerName: record.playerName,
     time: record.time,
     date: record.date,
-    difficulty: record.difficulty,
+    difficulty,
   };
 
   list.push(entry);
@@ -85,8 +90,8 @@ function addToLeaderboardList(list: LeaderboardEntry[], record: GameRecord): voi
 }
 
 interface LeaderboardData {
-  daily: Record<string, Record<Difficulty, LeaderboardEntry[]>>;
-  weekly: Record<string, Record<Difficulty, LeaderboardEntry[]>>;
+  daily: Record<string, Record<StandardDifficulty, LeaderboardEntry[]>>;
+  weekly: Record<string, Record<StandardDifficulty, LeaderboardEntry[]>>;
 }
 
 function getLeaderboardData(): LeaderboardData {
@@ -101,15 +106,19 @@ export function getLeaderboard(
   difficulty: Difficulty,
   date?: string
 ): LeaderboardEntry[] {
+  if (difficulty === 'custom') {
+    return [];
+  }
   const leaderboard = getLeaderboardData();
   const targetDate = date || getTodayString();
   const key = type === 'daily' ? targetDate : targetDate.substring(0, 7);
   const data = type === 'daily' ? leaderboard.daily : leaderboard.weekly;
+  const stdDifficulty = difficulty as StandardDifficulty;
 
-  if (!data[key] || !data[key][difficulty]) {
+  if (!data[key] || !data[key][stdDifficulty]) {
     return [];
   }
-  return data[key][difficulty];
+  return data[key][stdDifficulty];
 }
 
 export function getPlayerName(): string {
@@ -214,6 +223,22 @@ export function unlockAchievement(id: AchievementId): UnlockedAchievement | null
   unlocked.push(newAchievement);
   localStorage.setItem(STORAGE_KEYS.ACHIEVEMENTS, JSON.stringify(unlocked));
   return newAchievement;
+}
+
+export function saveCustomMazeRecord(record: Omit<CustomMazeRecord, 'id' | 'completedAt'>): CustomMazeRecord {
+  const records = getCustomMazeRecords();
+  const newRecord: CustomMazeRecord = {
+    ...record,
+    id: `custom-record-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    completedAt: Date.now(),
+  };
+  records.push(newRecord);
+  localStorage.setItem(STORAGE_KEYS.CUSTOM_MAZE_RECORDS, JSON.stringify(records));
+  return newRecord;
+}
+
+export function getCustomMazeRecords(): CustomMazeRecord[] {
+  return safeParse<CustomMazeRecord[]>(localStorage.getItem(STORAGE_KEYS.CUSTOM_MAZE_RECORDS), []);
 }
 
 export function clearAllData(): void {

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { GameRecord, Difficulty, DIFFICULTY_CONFIG } from '@/types';
+import React, { useState, useMemo } from 'react';
+import { GameRecord, Difficulty, DIFFICULTY_CONFIG, CustomMazeRecord } from '@/types';
 import { formatTime } from '@/utils/dateUtils';
-import { Play, Clock, Calendar, Target, Eye } from 'lucide-react';
+import { Clock, Calendar, Target, Eye } from 'lucide-react';
+import { getCustomMazeRecords } from '@/utils/storage';
 
 interface HistoryCardProps {
   record: GameRecord;
@@ -12,12 +13,25 @@ const difficultyStyles: Record<Difficulty, { iconColor: string; textColor: strin
   easy: { iconColor: 'text-neon-green', textColor: 'text-neon-green' },
   medium: { iconColor: 'text-neon-cyan', textColor: 'text-neon-cyan' },
   hard: { iconColor: 'text-neon-pink', textColor: 'text-neon-pink' },
+  custom: { iconColor: 'text-neon-yellow', textColor: 'text-neon-yellow' },
 };
 
 export const HistoryCard: React.FC<HistoryCardProps> = ({ record, onReplay }) => {
   const [isHovered, setIsHovered] = useState(false);
 
   const styles = difficultyStyles[record.difficulty];
+
+  const customRecord = useMemo<CustomMazeRecord | undefined>(() => {
+    if (record.difficulty !== 'custom') return undefined;
+    const customRecords = getCustomMazeRecords();
+    return customRecords.find(cr => cr.time === record.time && cr.pathLength === record.path.length);
+  }, [record]);
+
+  const sizeLabel = record.difficulty === 'custom'
+    ? customRecord
+      ? `${customRecord.size.width}×${customRecord.size.height}`
+      : '自定义'
+    : `${DIFFICULTY_CONFIG[record.difficulty].width}×${DIFFICULTY_CONFIG[record.difficulty].height}`;
 
   return (
     <div
@@ -39,9 +53,12 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({ record, onReplay }) =>
             <Target className={`w-4 h-4 ${styles.iconColor}`} />
             <span className={`font-mono ${styles.textColor}`}>
               {DIFFICULTY_CONFIG[record.difficulty].label}
+              {record.difficulty === 'custom' && customRecord && (
+                <span className="text-xs ml-1 opacity-70">({customRecord.config.algorithm.toUpperCase()})</span>
+              )}
             </span>
             <span className="text-xs text-gray-500">
-              {DIFFICULTY_CONFIG[record.difficulty].width}×{DIFFICULTY_CONFIG[record.difficulty].height}
+              {sizeLabel}
             </span>
           </div>
         </div>

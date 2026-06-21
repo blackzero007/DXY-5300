@@ -3,6 +3,7 @@ import { useGameStore } from '@/store/gameStore';
 import { MazeCanvas, MazeCanvasRef } from '@/components/MazeCanvas';
 import { Timer } from '@/components/Timer';
 import { DifficultySelector } from '@/components/DifficultySelector';
+import { CustomMazeForm } from '@/components/CustomMazeForm';
 import { GameControls } from '@/components/GameControls';
 import { ThemeSelector } from '@/components/ThemeSelector';
 import { Confetti } from '@/components/Confetti';
@@ -13,12 +14,13 @@ import { BattleModeSelector } from '@/components/BattleModeSelector';
 import { GameRecord, Achievement } from '@/types';
 
 export const GamePage: React.FC = () => {
-  const { maze, generateNewMaze, gameStatus, bestRecord, newlyUnlockedAchievements, clearNewlyUnlockedAchievements } = useGameStore();
+  const { maze, generateNewMaze, gameStatus, bestRecord, newlyUnlockedAchievements, clearNewlyUnlockedAchievements, gamePlayMode } = useGameStore();
   const [replayRecord, setReplayRecord] = useState<GameRecord | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [currentToastAchievement, setCurrentToastAchievement] = useState<Achievement | null>(null);
   const [toastQueue, setToastQueue] = useState<Achievement[]>([]);
+  const [showCustomForm, setShowCustomForm] = useState(false);
   const mazeCanvasRef = useRef<MazeCanvasRef>(null);
 
   useEffect(() => {
@@ -51,12 +53,26 @@ export const GamePage: React.FC = () => {
     }
   }, [currentToastAchievement, toastQueue]);
 
+  useEffect(() => {
+    if (gamePlayMode === 'custom') {
+      setShowCustomForm(true);
+    }
+  }, [gamePlayMode]);
+
   const handleToastClose = () => {
     setCurrentToastAchievement(null);
   };
 
   const handleReplayComplete = () => {
     setReplayRecord(null);
+  };
+
+  const handleSelectCustom = () => {
+    setShowCustomForm(true);
+  };
+
+  const handleCustomFormCancel = () => {
+    setShowCustomForm(false);
   };
 
   const replayPath = replayRecord?.path || (gameStatus === 'replaying' ? bestRecord?.path : undefined);
@@ -68,7 +84,11 @@ export const GamePage: React.FC = () => {
       <div className="w-full lg:w-64 p-4 flex flex-col gap-4 order-2 lg:order-1">
         <StreakBanner />
         <Timer />
-        <DifficultySelector />
+        {showCustomForm || gamePlayMode === 'custom' ? (
+          <CustomMazeForm onCancel={handleCustomFormCancel} />
+        ) : (
+          <DifficultySelector onSelectCustom={handleSelectCustom} />
+        )}
         <ThemeSelector />
         <BattleModeSelector />
       </div>

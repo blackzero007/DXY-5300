@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { PathPoint, Difficulty, GameState, GameRecord, CheckInData, Achievement, PlayerState, GameMode } from '@/types';
-import { generateMaze, findShortestPath, canMoveBetween } from '@/utils/mazeGenerator';
-import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings } from '@/utils/storage';
+import { PathPoint, Difficulty, GameState, GameRecord, CheckInData, Achievement, PlayerState, GameMode, CustomMazeConfig } from '@/types';
+import { generateMaze, findShortestPath, canMoveBetween, generateCustomMaze } from '@/utils/mazeGenerator';
+import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings, saveCustomMazeRecord } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
 import { audioManager } from '@/utils/audioManager';
 import { checkAchievements } from '@/utils/achievementService';
@@ -24,6 +24,8 @@ interface GameStore extends GameState {
   newlyUnlockedAchievements: Achievement[];
   setDifficulty: (difficulty: Difficulty) => void;
   generateNewMaze: () => void;
+  generateNewCustomMaze: (config: CustomMazeConfig) => void;
+  setGamePlayMode: (mode: 'standard' | 'custom') => void;
   startDrawing: () => void;
   stopDrawing: () => void;
   addPathPoint: (point: PathPoint) => void;
@@ -81,6 +83,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     player1: initialPlayerState(),
     player2: initialPlayerState(),
     winner: null,
+    customMazeConfig: null,
+    gamePlayMode: 'standard',
 
     setDifficulty: (difficulty) => {
       set({ difficulty });
@@ -97,6 +101,37 @@ export const useGameStore = create<GameStore>((set, get) => {
       const maze = generateMaze(state.difficulty);
       const best = getBestRecord(maze.id);
       set({ maze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [] });
+    },
+
+    generateNewCustomMaze: (config) => {
+      const maze = generateCustomMaze(config);
+      const best = getBestRecord(maze.id);
+      set({
+        maze,
+        bestRecord: best,
+        customMazeConfig: config,
+        currentPath: [],
+        gameStatus: 'idle',
+        elapsedTime: 0,
+        startTime: null,
+        undoStack: [],
+        redoStack: [],
+        hintPath: [],
+        difficulty: 'custom',
+        gamePlayMode: 'custom',
+      });
+    },
+
+    setGamePlayMode: (mode) => {
+      const state = get();
+      if (mode === 'standard' && state.difficulty === 'custom') {
+        set({ difficulty: 'medium', customMazeConfig: null });
+        const newMaze = generateMaze('medium');
+        const best = getBestRecord(newMaze.id);
+        set({ maze: newMaze, bestRecord: best, currentPath: [], gameStatus: 'idle', elapsedTime: 0, startTime: null, undoStack: [], redoStack: [], hintPath: [], gamePlayMode: mode });
+      } else {
+        set({ gamePlayMode: mode });
+      }
     },
 
     startDrawing: () => {
@@ -177,6 +212,19 @@ export const useGameStore = create<GameStore>((set, get) => {
       };
 
       saveGameRecord(record);
+
+      if (state.gamePlayMode === 'custom' && state.customMazeConfig && state.maze) {
+        saveCustomMazeRecord({
+          config: state.customMazeConfig,
+          seed: state.maze.seed,
+          size: state.maze.size,
+          start: state.maze.start,
+          end: state.maze.end,
+          time: totalTime,
+          pathLength: state.currentPath.length,
+        });
+      }
+
       const best = getBestRecord(state.maze!.id);
       const updatedCheckIn = checkInToday();
 

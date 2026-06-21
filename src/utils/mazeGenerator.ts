@@ -1,4 +1,4 @@
-import { Cell, Maze, Difficulty, Algorithm } from '@/types';
+import { Cell, Maze, Difficulty, Algorithm, CustomMazeConfig, CornerPosition } from '@/types';
 import { getTodayString, generateDailySeed } from './dateUtils';
 
 class SeededRandom {
@@ -132,6 +132,44 @@ export function generateDFSMaze(width: number, height: number, seed: number): Ce
   return cells;
 }
 
+export function cornerToPosition(corner: CornerPosition, width: number, height: number): { x: number; y: number } {
+  switch (corner) {
+    case 'top-left':
+      return { x: 0, y: 0 };
+    case 'top-right':
+      return { x: width - 1, y: 0 };
+    case 'bottom-left':
+      return { x: 0, y: height - 1 };
+    case 'bottom-right':
+      return { x: width - 1, y: height - 1 };
+  }
+}
+
+export function generateCustomMaze(config: CustomMazeConfig): Maze {
+  const { width, height, algorithm, startCorner, endCorner } = config;
+  const seed = Date.now() + Math.floor(Math.random() * 1000000);
+  const timestamp = Date.now();
+
+  const cells = algorithm === 'prim'
+    ? generatePrimMaze(width, height, seed)
+    : generateDFSMaze(width, height, seed);
+
+  const start = cornerToPosition(startCorner, width, height);
+  const end = cornerToPosition(endCorner, width, height);
+
+  return {
+    id: `custom-${timestamp}`,
+    date: getTodayString(),
+    difficulty: 'custom',
+    size: { width, height },
+    cells,
+    start,
+    end,
+    algorithm,
+    seed,
+  };
+}
+
 export function generateMaze(difficulty: Difficulty, algorithm: Algorithm = 'prim'): Maze {
   const date = getTodayString();
   const seed = generateDailySeed(date, difficulty);
@@ -149,6 +187,10 @@ export function generateMaze(difficulty: Difficulty, algorithm: Algorithm = 'pri
     case 'hard':
       width = 30;
       height = 30;
+      break;
+    case 'custom':
+      width = 15;
+      height = 15;
       break;
   }
 
