@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useCallback, useState, forwardRef, useImperativeHandle } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { usePathDrawing } from '@/hooks/usePathDrawing';
+import { useKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 import { useTimer } from '@/hooks/useTimer';
 import { PathPoint } from '@/types';
 
@@ -36,6 +37,7 @@ export const MazeCanvas = forwardRef<MazeCanvasRef, MazeCanvasProps>(({
     setCanvasConfig,
   } = usePathDrawing(canvasRef);
   
+  useKeyboardNavigation();
   useTimer();
   
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });

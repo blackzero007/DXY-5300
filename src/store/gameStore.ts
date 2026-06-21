@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { PathPoint, Difficulty, GameState, GameRecord, CheckInData, Achievement } from '@/types';
-import { generateMaze, findShortestPath } from '@/utils/mazeGenerator';
+import { generateMaze, findShortestPath, canMoveBetween } from '@/utils/mazeGenerator';
 import { getPlayerName, saveGameRecord, getBestRecord, checkInToday, getCheckInData, getSoundSettings, saveSoundSettings } from '@/utils/storage';
 import { getTodayString } from '@/utils/dateUtils';
 import { audioManager } from '@/utils/audioManager';
@@ -37,6 +37,7 @@ interface GameStore extends GameState {
   setVolume: (volume: number) => void;
   clearNewlyUnlockedAchievements: () => void;
   addNewlyUnlockedAchievement: (achievement: Achievement) => void;
+  moveByDirection: (direction: 'up' | 'down' | 'left' | 'right') => void;
 }
 
 export const useGameStore = create<GameStore>((set, get) => {
@@ -292,6 +293,53 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({
         newlyUnlockedAchievements: [...state.newlyUnlockedAchievements, achievement],
       });
+    },
+
+    moveByDirection: (direction) => {
+      const state = get();
+      if (!state.maze || state.gameStatus === 'completed' || state.gameStatus === 'replaying') return;
+
+      const { maze, currentPath, gameStatus } = state;
+      const directionDelta: Record<string, { dx: number; dy: number }> = {
+        up: { dx: 0, dy: -1 },
+        down: { dx: 0, dy: 1 },
+        left: { dx: -1, dy: 0 },
+        right: { dx: 1, dy: 0 },
+      };
+
+      const delta = directionDelta[direction];
+      let lastPoint = currentPath[currentPath.length - 1];
+
+      if (!lastPoint) {
+        if (gameStatus === 'idle') {
+          lastPoint = { x: maze.start.x, y: maze.start.y, timestamp: 0 };
+          state.startDrawing();
+          const timestamp = Date.now() - (state.startTime || Date.now());
+          state.addPathPoint({ x: lastPoint.x, y: lastPoint.y, timestamp });
+          return;
+        }
+        return;
+      }
+
+      const newX = lastPoint.x + delta.dx;
+      const newY = lastPoint.y + delta.dy;
+
+      if (!canMoveBetween(maze.cells, lastPoint.x, lastPoint.y, newX, newY)) {
+        return;
+      }
+
+      const pathIndex = currentPath.findIndex(p => p.x === newX && p.y === newY);
+      if (pathIndex !== -1 && pathIndex < currentPath.length - 1) {
+        state.truncatePath(pathIndex);
+        return;
+      }
+
+      if (!state.isDrawing) {
+        state.startDrawing();
+      }
+
+      const timestamp = Date.now() - (state.startTime || Date.now());
+      state.addPathPoint({ x: newX, y: newY, timestamp });
     },
   };
 });

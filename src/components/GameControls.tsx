@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { RotateCcw, Play, Eye, Edit3, User, Undo2, Redo2, Lightbulb, Volume2, VolumeX, Download, Copy, Check } from 'lucide-react';
+import { RotateCcw, Play, Eye, Edit3, User, Undo2, Redo2, Lightbulb, Volume2, VolumeX, Download, Copy, Check, Keyboard, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { getPlayerName, savePlayerName } from '@/utils/storage';
 import { audioManager } from '@/utils/audioManager';
 import { MazeCanvasRef } from './MazeCanvas';
@@ -263,6 +263,54 @@ export const GameControls: React.FC<GameControlsProps> = ({ canvasRef }) => {
             从起点开始绘制路径
           </div>
         )}
+
+        <div className="mt-4 pt-4 border-t border-white/10">
+          <div className="text-sm text-gray-400 font-mono mb-3 flex items-center gap-2">
+            <Keyboard className="w-4 h-4" />
+            键盘快捷键
+          </div>
+          <div className="space-y-2 text-xs text-gray-400">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                <div className="flex">
+                  <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">↑</kbd>
+                  <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono ml-0.5">↓</kbd>
+                  <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono ml-0.5">←</kbd>
+                  <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono ml-0.5">→</kbd>
+                </div>
+              </div>
+              <span className="text-gray-500">移动</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">Shift</kbd>
+              <span className="text-gray-500">加速移动</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">Ctrl</kbd>
+                <span className="text-gray-500">+</span>
+                <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">Z</kbd>
+              </div>
+              <span className="text-gray-500">撤销</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">Ctrl</kbd>
+                <span className="text-gray-500">+</span>
+                <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">Y</kbd>
+              </div>
+              <span className="text-gray-500">重做</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">Ctrl</kbd>
+                <span className="text-gray-500">+</span>
+                <kbd className="px-2 py-1 bg-dark-700 rounded border border-gray-600 text-gray-300 font-mono">H</kbd>
+              </div>
+              <span className="text-gray-500">提示</span>
+            </div>
+          </div>
+        </div>
 
         <div className="mt-4 pt-4 border-t border-white/10">
           <div className="text-sm text-gray-400 font-mono mb-3">音效设置</div>
