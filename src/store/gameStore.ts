@@ -218,6 +218,22 @@ export const useGameStore = create<GameStore>((set, get) => {
         );
         if (!customRecord) return;
         maze = generateCustomMazeWithSeed(customRecord.config, customRecord.seed);
+        set({
+          maze,
+          bestRecord: getBestRecord(maze.id),
+          difficulty: record.difficulty,
+          customMazeConfig: customRecord.config,
+          currentPath: [],
+          gameStatus: 'idle',
+          elapsedTime: 0,
+          startTime: null,
+          undoStack: [],
+          redoStack: [],
+          hintPath: [],
+          previousStatus: null,
+          pendingRechallengeRecord: null,
+          gamePlayMode: 'custom',
+        });
       } else {
         const algorithm = (() => {
           const parts = record.mazeId.split('-');
@@ -228,24 +244,23 @@ export const useGameStore = create<GameStore>((set, get) => {
           return 'prim';
         })();
         maze = generateMazeForDate(record.difficulty, algorithm, record.date);
+        const best = getBestRecord(maze.id);
+        set({
+          maze,
+          bestRecord: best,
+          difficulty: record.difficulty,
+          currentPath: [],
+          gameStatus: 'idle',
+          elapsedTime: 0,
+          startTime: null,
+          undoStack: [],
+          redoStack: [],
+          hintPath: [],
+          previousStatus: null,
+          pendingRechallengeRecord: null,
+          gamePlayMode: 'standard',
+        });
       }
-
-      const best = getBestRecord(maze.id);
-      set({
-        maze,
-        bestRecord: best,
-        difficulty: record.difficulty,
-        currentPath: [],
-        gameStatus: 'idle',
-        elapsedTime: 0,
-        startTime: null,
-        undoStack: [],
-        redoStack: [],
-        hintPath: [],
-        previousStatus: null,
-        pendingRechallengeRecord: null,
-        gamePlayMode: record.difficulty === 'custom' ? 'custom' : 'standard',
-      });
     },
 
     startDrawing: () => {
