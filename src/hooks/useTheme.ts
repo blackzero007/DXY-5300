@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { create } from 'zustand';
 import { MazeVisualTheme, MazeThemeId, STORAGE_KEYS } from '@/types';
 
 type Theme = 'light' | 'dark';
@@ -81,36 +81,48 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+interface ThemeStore {
+  theme: Theme;
+  mazeTheme: MazeThemeId;
+  toggleTheme: () => void;
+  setMazeTheme: (id: MazeThemeId) => void;
+}
+
+const savedMazeTheme = (() => {
+  const saved = localStorage.getItem(STORAGE_KEYS.MAZE_THEME) as MazeThemeId;
+  return saved && MAZE_THEMES[saved] ? saved : 'cyberpunk';
+})();
+
+const savedTheme = (() => {
+  const saved = localStorage.getItem('theme') as Theme;
+  if (saved) return saved;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+})();
+
+export const useThemeStore = create<ThemeStore>((set) => ({
+  theme: savedTheme,
+  mazeTheme: savedMazeTheme,
+  toggleTheme: () =>
+    set((state) => {
+      const next = state.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.classList.remove('light', 'dark');
+      document.documentElement.classList.add(next);
+      localStorage.setItem('theme', next);
+      return { theme: next };
+    }),
+  setMazeTheme: (id: MazeThemeId) => {
+    localStorage.setItem(STORAGE_KEYS.MAZE_THEME, id);
+    set({ mazeTheme: id });
+  },
+}));
+
+if (typeof document !== 'undefined') {
+  document.documentElement.classList.remove('light', 'dark');
+  document.documentElement.classList.add(savedTheme);
+}
+
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    const savedTheme = localStorage.getItem('theme') as Theme;
-    if (savedTheme) {
-      return savedTheme;
-    }
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
-
-  const [mazeTheme, setMazeTheme] = useState<MazeThemeId>(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.MAZE_THEME) as MazeThemeId;
-    if (saved && MAZE_THEMES[saved]) {
-      return saved;
-    }
-    return 'cyberpunk';
-  });
-
-  useEffect(() => {
-    document.documentElement.classList.remove('light', 'dark');
-    document.documentElement.classList.add(theme);
-    localStorage.setItem('theme', theme);
-  }, [theme]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.MAZE_THEME, mazeTheme);
-  }, [mazeTheme]);
-
-  const toggleTheme = () => {
-    setTheme(prevTheme => prevTheme === 'light' ? 'dark' : 'light');
-  };
+  const { theme, mazeTheme, toggleTheme, setMazeTheme } = useThemeStore();
 
   const currentMazeTheme = MAZE_THEMES[mazeTheme];
 
