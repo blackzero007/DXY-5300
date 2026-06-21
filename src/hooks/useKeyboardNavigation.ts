@@ -11,6 +11,15 @@ export function useKeyboardNavigation() {
   const NORMAL_DELAY = 120;
   const FAST_DELAY = 50;
 
+  const isEditableElement = useCallback((target: EventTarget | null): boolean => {
+    if (!target || !(target instanceof HTMLElement)) return false;
+    const tagName = target.tagName.toLowerCase();
+    if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') {
+      return true;
+    }
+    return target.isContentEditable;
+  }, []);
+
   const getDirectionFromKey = useCallback((key: string): 'up' | 'down' | 'left' | 'right' | null => {
     switch (key) {
       case 'ArrowUp':
@@ -90,6 +99,7 @@ export function useKeyboardNavigation() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (gameStatus === 'completed' || gameStatus === 'replaying') return;
+      if (isEditableElement(e.target)) return;
 
       if (e.key === 'Shift') {
         isShiftPressed.current = true;
@@ -108,6 +118,8 @@ export function useKeyboardNavigation() {
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
+      if (isEditableElement(e.target)) return;
+
       if (e.key === 'Shift') {
         isShiftPressed.current = false;
         updateMoveSpeed();
@@ -139,5 +151,5 @@ export function useKeyboardNavigation() {
         clearInterval(moveIntervalRef.current);
       }
     };
-  }, [gameStatus, getDirectionFromKey, startMoving, stopMoving, updateMoveSpeed]);
+  }, [gameStatus, isEditableElement, getDirectionFromKey, startMoving, stopMoving, updateMoveSpeed]);
 }

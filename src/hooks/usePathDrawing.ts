@@ -130,7 +130,19 @@ export function usePathDrawing(canvasRef: React.RefObject<HTMLCanvasElement>) {
   useEffect(() => {
     const handleGlobalMouseUp = () => handleEnd();
     const handleGlobalTouchEnd = () => handleEnd();
+
+    const isEditableElement = (target: EventTarget | null): boolean => {
+      if (!target || !(target instanceof HTMLElement)) return false;
+      const tagName = target.tagName.toLowerCase();
+      if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') {
+        return true;
+      }
+      return target.isContentEditable;
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isEditableElement(e.target)) return;
+
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
         e.preventDefault();
         undo();
