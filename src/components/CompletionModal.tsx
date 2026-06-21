@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
-import { X, Download, Copy, RotateCcw, Eye, Check } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { X, Download, Copy, RotateCcw, Eye, Check, TrendingUp, TrendingDown, Footprints, Zap, Trophy, Target } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { formatTime } from '@/utils/dateUtils';
 import { exportMazeAsImage, copyMazeToClipboard, generateFilename, WatermarkOptions } from '@/utils/exportUtils';
-import { getPlayerName } from '@/utils/storage';
+import { getPlayerName, getDailyRankPercentile, getDailyTotalRecords } from '@/utils/storage';
+import { findShortestPath } from '@/utils/mazeGenerator';
+import { DIFFICULTY_CONFIG } from '@/types';
 
 interface CompletionModalProps {
   canvasRef: React.RefObject<HTMLCanvasElement>;
@@ -11,12 +13,60 @@ interface CompletionModalProps {
 }
 
 export const CompletionModal: React.FC<CompletionModalProps> = ({ canvasRef, onClose }) => {
-  const { maze, elapsedTime, difficulty, resetGame, bestRecord, startReplay } = useGameStore();
+  const { maze, elapsedTime, difficulty, resetGame, bestRecord, startReplay, currentPath } = useGameStore();
   const [exportStatus, setExportStatus] = useState<'idle' | 'exporting' | 'success' | 'error'>('idle');
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copying' | 'success' | 'error'>('idle');
   const [statusMessage, setStatusMessage] = useState('');
 
-  if (!maze) return null;
+  const stats = useMemo(() => {
+    if (!maze) return null;
+
+    const shortestPath = findShortestPath(maze.cells, maze.start, maze.end);
+    const shortestSteps = shortestPath.length - 1;
+    const actualSteps = currentPath.length - 1;
+    const pathEfficiency = shortestSteps > 0 ? (shortestSteps / actualSteps) * 100 : 0;
+
+    let timeImprovement: number | null = null;
+    let isImprovement = false;
+    if (bestRecord && bestRecord.time !== elapsedTime) {
+      const prevBest = bestRecord.time;
+      timeImprovement = ((prevBest - elapsedTime) / prevBest) * 100;
+      isImprovement = elapsedTime < prevBest;
+    }
+
+    const rankPercentile = getDailyRankPercentile(elapsedTime, difficulty, maze.date);
+    const totalRecords = getDailyTotalRecords(difficulty, maze.date);
+
+    const getEfficiencyGrade = (efficiency: number): { label: string; color: string } => {
+      if (efficiency >= 95) return { label: '完美', color: 'text-neon-yellow' };
+      if (efficiency >= 80) return { label: '优秀', color: 'text-neon-green' };
+      if (efficiency >= 60) return { label: '良好', color: 'text-neon-cyan' };
+      if (efficiency >= 40) return { label: '一般', color: 'text-neon-purple' };
+      return { label: '待提升', color: 'text-gray-400' };
+    };
+
+    const getRankLabel = (percentile: number): { label: string; color: string } => {
+      if (percentile <= 10) return { label: '顶尖', color: 'text-neon-yellow' };
+      if (percentile <= 25) return { label: '上游', color: 'text-neon-green' };
+      if (percentile <= 50) return { label: '中游', color: 'text-neon-cyan' };
+      if (percentile <= 75) return { label: '下游', color: 'text-neon-purple' };
+      return { label: '需加油', color: 'text-gray-400' };
+    };
+
+    return {
+      shortestSteps,
+      actualSteps,
+      pathEfficiency,
+      timeImprovement,
+      isImprovement,
+      rankPercentile,
+      totalRecords,
+      efficiencyGrade: getEfficiencyGrade(pathEfficiency),
+      rankGrade: getRankLabel(rankPercentile),
+    };
+  }, [maze, currentPath, bestRecord, elapsedTime, difficulty]);
+
+  if (!maze || !stats) return null;
 
   const isNewRecord = bestRecord?.time === elapsedTime;
   const playerName = getPlayerName();
@@ -29,7 +79,6 @@ export const CompletionModal: React.FC<CompletionModalProps> = ({ canvasRef, onC
   });
 
   const playClick = () => {
-    // No-op for now, sound can be added later
   };
 
   const handleExport = async () => {
@@ -97,9 +146,11 @@ export const CompletionModal: React.FC<CompletionModalProps> = ({ canvasRef, onC
     onClose();
   };
 
+  const difficultyLabel = DIFFICULTY_CONFIG[difficulty]?.label || difficulty;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-      <div className="glass-card neon-border-pink p-6 w-full max-w-md mx-4 relative animate-bounce-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+      <div className="glass-card neon-border-pink p-6 w-full max-w-lg mx-4 relative animate-bounce-in max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
@@ -108,21 +159,96 @@ export const CompletionModal: React.FC<CompletionModalProps> = ({ canvasRef, onC
         </button>
 
         <div className="text-center mb-6">
-          <div className="text-6xl mb-4">🎉</div>
+          <div className="text-5xl mb-3">🎉</div>
           <h2 className="text-2xl font-display neon-text-pink mb-2">恭喜完成！</h2>
           {isNewRecord && (
-            <div className="inline-block px-3 py-1 bg-neon-yellow/20 border border-neon-yellow/50 rounded-full text-neon-yellow text-sm mb-2">
-              🏆 新纪录！
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-neon-yellow/20 border border-neon-yellow/50 rounded-full text-neon-yellow text-sm mb-3">
+              <Trophy className="w-4 h-4" />
+              <span>新纪录！</span>
             </div>
           )}
-          <div className="text-5xl font-display neon-text-cyan my-4">
+          <div className="text-4xl font-display neon-text-cyan my-3">
             {formatTime(elapsedTime)}
           </div>
-          {bestRecord && bestRecord.time !== elapsedTime && (
-            <div className="text-sm text-gray-400">
-              最佳记录: <span className="text-neon-purple">{formatTime(bestRecord.time)}</span>
+          {stats.timeImprovement !== null && (
+            <div className={`flex items-center justify-center gap-1 text-sm ${stats.isImprovement ? 'text-neon-green' : 'text-red-400'}`}>
+              {stats.isImprovement ? (
+                <TrendingUp className="w-4 h-4" />
+              ) : (
+                <TrendingDown className="w-4 h-4" />
+              )}
+              <span>
+                {stats.isImprovement ? '比最佳记录快' : '比最佳记录慢'} {Math.abs(stats.timeImprovement).toFixed(1)}%
+              </span>
             </div>
           )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 mb-6">
+          <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+            <div className="flex items-center gap-2 text-gray-400 text-sm mb-2">
+              <Footprints className="w-4 h-4" />
+              <span>总步数</span>
+            </div>
+            <div className="text-2xl font-display text-white">
+              {stats.actualSteps}
+              <span className="text-sm text-gray-500 ml-1">步</span>
+            </div>
+          </div>
+
+          <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+            <div className="flex items-center gap-2 text-gray-400 text-sm mb-2">
+              <Zap className="w-4 h-4" />
+              <span>路径效率</span>
+            </div>
+            <div className={`text-2xl font-display ${stats.efficiencyGrade.color}`}>
+              {stats.pathEfficiency.toFixed(0)}%
+            </div>
+            <div className="text-xs text-gray-500 mt-1">
+              最短路径 {stats.shortestSteps} 步
+            </div>
+          </div>
+
+          <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+            <div className="flex items-center gap-2 text-gray-400 text-sm mb-2">
+              <Target className="w-4 h-4" />
+              <span>效率评级</span>
+            </div>
+            <div className={`text-xl font-display ${stats.efficiencyGrade.color}`}>
+              {stats.efficiencyGrade.label}
+            </div>
+          </div>
+
+          <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+            <div className="flex items-center gap-2 text-gray-400 text-sm mb-2">
+              <Trophy className="w-4 h-4" />
+              <span>当日排名</span>
+            </div>
+            <div className={`text-xl font-display ${stats.rankGrade.color}`}>
+              前 {stats.rankPercentile}%
+            </div>
+            <div className="text-xs text-gray-500 mt-1">
+              {stats.totalRecords} 人参与 · {difficultyLabel}
+            </div>
+          </div>
+        </div>
+
+        <div className="mb-6">
+          <div className="text-sm text-gray-400 mb-2">路径效率</div>
+          <div className="h-3 bg-white/10 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-1000 ${
+                stats.pathEfficiency >= 80 ? 'bg-neon-green' :
+                stats.pathEfficiency >= 60 ? 'bg-neon-cyan' :
+                stats.pathEfficiency >= 40 ? 'bg-neon-purple' : 'bg-gray-500'
+              }`}
+              style={{ width: `${Math.min(stats.pathEfficiency, 100)}%` }}
+            />
+          </div>
+          <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <span>0%</span>
+            <span>100% (完美)</span>
+          </div>
         </div>
 
         {statusMessage && (
@@ -192,7 +318,7 @@ export const CompletionModal: React.FC<CompletionModalProps> = ({ canvasRef, onC
 
         <div className="mt-6 pt-4 border-t border-white/10">
           <div className="text-xs text-gray-500 text-center space-y-1">
-            <div>难度: <span className="text-neon-purple">{maze.difficulty}</span></div>
+            <div>难度: <span className="text-neon-purple">{difficultyLabel}</span></div>
             <div>日期: <span className="text-neon-cyan">{maze.date}</span></div>
             <div className="text-gray-600">导出的图片将包含日期、难度和用时水印</div>
           </div>
@@ -207,7 +333,7 @@ export const CompletionModal: React.FC<CompletionModalProps> = ({ canvasRef, onC
           }
           70% {
             opacity: 1;
-            transform: scale(1.05);
+            transform: scale(1.03);
           }
           100% {
             opacity: 1;

@@ -299,6 +299,24 @@ function generateCellsByAlgorithm(
   }
 }
 
+export function getDailyRankPercentile(time: number, difficulty: Difficulty, date?: string): number {
+  const targetDate = date || getTodayString();
+  const records = getRecordsByDate(targetDate, difficulty);
+  if (records.length === 0) return 50;
+
+  const allTimes = records.map(r => r.time).sort((a, b) => a - b);
+  const betterOrEqualCount = allTimes.filter(t => t <= time).length;
+  const percentile = (betterOrEqualCount / allTimes.length) * 100;
+
+  return Math.round(percentile);
+}
+
+export function getDailyTotalRecords(difficulty: Difficulty, date?: string): number {
+  const targetDate = date || getTodayString();
+  const records = getRecordsByDate(targetDate, difficulty);
+  return records.length;
+}
+
 export function getMazeDataForRecord(record: GameRecord): {
   cells: Cell[][];
   start: { x: number; y: number };
